@@ -1,5 +1,7 @@
 # NRDLR / The Nerdler
 
+![NRDLR splash screen](nrdlr-splash.png)
+
 NRDLR is the first native FM-1 drone-synth prototype built on the reusable
 Foundation services. It turns a moving mathematical field into a mono drone:
 each active part accumulates phase, selects a bounded trigonometric waveform,
