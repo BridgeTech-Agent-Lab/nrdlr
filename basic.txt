@@ -1,0 +1,153 @@
+wait 200
+expect app_name 5
+expect running 0
+expect field 0
+expect root 4200
+expect parts 4
+expect trig 0
+expect led_keys 1
+expect play_led_green 1
+
+# The keybed is deliberately not a pitch source for the drone.
+key 0 down 100 0
+wait 100
+expect note -1
+key 0 up
+wait 50
+expect note -1
+
+# Handoff regression scene: arc, 8000 Hz, cosine, 48% variation, 0.08 Hz
+# motion, 35% spread, four parts.
+turn K2 -64
+turn K3 61
+turn K4 61
+turn ALGO 1
+wait 100
+expect field 0
+expect root 8000
+expect trig 1
+expect trig_mix > 30000
+expect motion > 3000
+expect spread > 22000
+expect parts 4
+
+# PLAY starts the drone and the LED wave follows its moving field position.
+tap PLAY
+wait 150
+expect running 1
+expect audio_active 1
+expect play_led_red 1
+expect play_led_green 0
+expect led_keys > 0
+wav nrdlr-arc-reference.wav
+wait 300
+wavstop
+tap PLAY
+tap HOME
+wait 100
+expect root 4200
+expect play_led_green 1
+expect play_led_red 0
+
+# Every hidden field and trigonometric mode must be reachable.
+turn SELECT 1
+expect field 1
+turn SELECT 1
+expect field 2
+turn SELECT 1
+expect field 3
+turn SELECT 1
+expect field 4
+turn SELECT 1
+expect field 5
+turn SELECT 1
+expect field 6
+turn SELECT 1
+expect field 7
+turn SELECT -7
+expect field 0
+turn ALGO 1
+expect trig 1
+turn ALGO 1
+expect trig 2
+turn ALGO 1
+expect trig 3
+turn ALGO -3
+expect trig 0
+
+# Basic parameter routing.
+turn SELECT 2
+turn K1 3
+turn K2 2
+turn K3 1
+turn K4 4
+turn ALGO 2
+turn PRESET 3
+tap OCT+
+wait 100
+expect field 2
+expect root > 4200
+expect shape > 0
+expect trig 2
+expect trig_mix > 0
+expect motion > 0
+expect spread > 0
+expect parts 5
+
+# Hold freezes parameter application, then HOME restores the defaults.
+tap SAVE
+turn K1 4
+wait 100
+expect held 1
+tap SAVE
+tap HOME
+wait 100
+expect held 0
+expect field 0
+expect root 4200
+expect parts 4
+
+# Stress scene: highest field/root/shape/motion/spread/variation, tangent,
+# and all eight phase parts must remain bounded and render audio.
+turn SELECT 7
+turn ALGO 2
+turn PRESET 63
+turn K1 83
+turn K2 57
+turn K3 61
+turn K4 127
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+wait 100
+expect field 7
+expect root 8000
+expect shape > 60000
+expect trig 2
+expect trig_mix > 60000
+expect motion > 60000
+expect spread > 60000
+expect parts 8
+tap PLAY
+wait 150
+expect running 1
+expect audio_active 1
+expect led_keys > 0
+wav nrdlr-extreme-reference.wav
+wait 300
+wavstop
+tap PLAY
+tap HOME
+wait 100
+expect field 0
+expect root 4200
+expect parts 4
+
+# Long PLAY is the shared panic gesture and must silence the drone.
+tap PLAY
+wait 100
+press PLAY
+wait 1600
+expect running 0
+expect audio_active 0

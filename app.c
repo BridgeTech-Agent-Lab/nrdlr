@@ -1,0 +1,930 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+#include "app.h"
+
+#include <stddef.h>
+#include "framework/control.h"
+#include "framework/display.h"
+#include "framework/encoder.h"
+#include "framework/gesture.h"
+#include "framework/led.h"
+#include "framework/midi.h"
+#include "ui/nrdlr_splash_assets.h"
+
+enum {
+    NRDLR_SAMPLE_RATE = 44100u,
+    NRDLR_PART_LIMIT = 8u,
+    NRDLR_PLAY_HOLD_FRAMES = 90u,
+    NRDLR_CONTROL_COUNT = 7u,
+};
+
+/* The browser reference uses a dark green-gray instrument palette. Native
+ * primitives are opaque, so these are solid approximations of its grid,
+ * axes, and three dynamic line colors. */
+#define NRDLR_BACKGROUND_COLOR RGB(11, 13, 14)
+#define NRDLR_GRID_COLOR       RGB(37, 48, 41)
+#define NRDLR_AXIS_COLOR       RGB(105, 117, 104)
+#define NRDLR_LIME_COLOR       RGB(215, 243, 107)
+#define NRDLR_OLIVE_COLOR      RGB(142, 170, 98)
+#define NRDLR_ORANGE_COLOR     RGB(255, 129, 91)
+#define NRDLR_LABEL_COLOR      RGB(142, 145, 139)
+
+typedef struct {
+    uint32_t phase[NRDLR_PART_LIMIT];
+    /* One full traversal is 2^32 units. The fractional accumulator keeps
+     * the 0.05 Hz end of the clock range moving at audio sample resolution. */
+    uint64_t position_phase;
+    uint32_t phase_increment[NRDLR_PART_LIMIT];
+    int32_t field;
+    int32_t root;
+    int32_t shape;
+    int32_t trig;
+    int32_t trig_mix;
+    int32_t motion;
+    int32_t spread;
+    int32_t smooth_root;
+    int32_t smooth_shape;
+    int32_t smooth_motion;
+    int32_t smooth_spread;
+    uint32_t elapsed_samples;
+    uint8_t parts;
+    uint8_t running;
+    uint8_t held;
+    FmGestureRouter gestures;
+    FmEncoderAcceleration acceleration[NRDLR_CONTROL_COUNT];
+    int32_t encoder_values[NRDLR_CONTROL_COUNT];
+    FmDisplayState display;
+    FmLedFrame leds;
+} NrdlrVoice;
+
+static NrdlrVoice voice;
+
+static const FmControlDescriptor nrdlr_controls[NRDLR_CONTROL_COUNT] = {
+    {0, "SELECT", "field", 0, 7, 0, FM_CONTROL_EDITABLE},
+    {1, "ALGO", "trig", 0, 3, 0, FM_CONTROL_EDITABLE},
+    {2, "PRESET", "shape", -64, 63, 0, FM_CONTROL_EDITABLE | FM_CONTROL_SIGNED},
+    {3, "K1", "spread", 0, 127, 44, FM_CONTROL_EDITABLE},
+    {4, "K2", "motion", 0, 127, 70, FM_CONTROL_EDITABLE},
+    {5, "K3", "root", 0, 127, 66, FM_CONTROL_EDITABLE},
+    {6, "K4", "variation", 0, 127, 0, FM_CONTROL_EDITABLE},
+};
+
+static const char *const field_names[8] = {
+    "ARC", "DESCENT", "ASCENT", "FOLD",
+    "DRIFT", "ORBIT", "CASCADE", "CLOUD",
+};
+
+static const char *const trig_names[4] = {
+    "SINE", "COS", "TAN", "MIX",
+};
+
+static const uint32_t motion_table_q16[17] = {
+    3277u, 7107u, 15416u, 33438u, 72528u, 157313u,
+    341216u, 740103u, 1605298u, 3481920u, 7552347u,
+    16381179u, 35531077u, 77067553u, 167160927u,
+    362575099u, 786432000u,
+};
+
+static const uint32_t visual_log_motion_q16[17] = {
+    4613u, 9734u, 19974u, 38978u, 70450u, 115717u,
+    172608u, 237226u, 306193u, 377379u, 449640u,
+    522407u, 595410u, 668523u, 741686u, 814872u,
+    888070u,
+};
+
+static const int32_t visual_field_a[8] = {
+    0, 0, 42598, 49152, 16384, -29491, 32768, -19661,
+};
+static const int32_t visual_field_b[8] = {
+    52429, -52429, 0, -42598, 13107, 36045, -13107, -29491,
+};
+static const int32_t visual_field_c[8] = {
+    0, 0, -13107, 16384, 45875, 29491, -36045, 45875,
+};
+static const int32_t visual_field_d[8] = {
+    -3277, 13107, 0, 0, -13107, 3277, 6554, 0,
+};
+
+static int32_t qmul(int32_t a, int32_t b)
+{
+    return (int32_t)(((int64_t)a * b) >> 16);
+}
+
+static int32_t lerp_q16(int32_t a, int32_t b, uint32_t amount)
+{
+    return a + qmul(b - a, (int32_t)amount);
+}
+
+/* The pi32v2 target has no 64-bit division helper. This computes the Q32
+ * product divided by the native sample rate using a 64-bit multiply followed
+ * only by 32-bit divisions. The discarded low product bits are below one Q32
+ * unit and do not affect the audible clock trajectory. */
+static uint32_t q16_product_div_sample(uint32_t a, uint32_t b)
+{
+    uint32_t high = (uint32_t)(((uint64_t)a * b) >> 16);
+    uint32_t whole = high / NRDLR_SAMPLE_RATE;
+    uint32_t remainder = high % NRDLR_SAMPLE_RATE;
+    return (whole << 16) +
+           ((remainder << 16) / NRDLR_SAMPLE_RATE);
+}
+
+static uint32_t phase_increment_from_frequency(uint32_t frequency)
+{
+    /* floor(2^32 / 44100), with the residual error far below one cent. */
+    return frequency * 97391u;
+}
+
+/* A compact parabolic sine approximation. The phase is one full turn in
+ * Q0.32; the result is Q1.15. It is deliberately cheap enough for eight
+ * moving drone parts on the native target. */
+static int32_t sine_q15(uint32_t phase)
+{
+    int32_t x = (int32_t)(phase >> 16);
+    int32_t distance;
+    int32_t value;
+
+    if (x >= 32768)
+        x -= 65536;
+    distance = x < 0 ? -x : x;
+    value = 4 * x * (32768 - distance);
+    value /= 32768;
+    if (value > 32767)
+        value = 32767;
+    if (value < -32768)
+        value = -32768;
+    return (int32_t)value;
+}
+
+static int32_t cosine_q15(uint32_t phase)
+{
+    return sine_q15(phase + 0x40000000u);
+}
+
+/* Bounded tan(t) with a smooth tanh-like limiter. This keeps the reference's
+ * aggressive tangent character without allowing a pole to explode the mix. */
+static int32_t bounded_tangent_q15(uint32_t phase)
+{
+    int32_t sine = sine_q15(phase);
+    int32_t cosine = cosine_q15(phase);
+    int32_t x;
+    uint32_t magnitude;
+    uint32_t bounded;
+
+    if (cosine > -256 && cosine < 256)
+        cosine = cosine < 0 ? -256 : 256;
+    x = (sine * 7209) / cosine;
+    if (x > 131071)
+        x = 131071;
+    if (x < -131071)
+        x = -131071;
+    magnitude = (uint32_t)(x < 0 ? -x : x);
+    bounded = (magnitude * 32768u) / (32768u + magnitude);
+    return x < 0 ? -(int32_t)bounded : (int32_t)bounded;
+}
+
+static int32_t field_sine(uint32_t position, uint32_t turn_offset)
+{
+    return sine_q15((position << 16) + turn_offset);
+}
+
+static int32_t field_ratio(uint32_t position, uint32_t field, uint32_t part)
+{
+    const int32_t one = 65536;
+    int32_t u = (int32_t)position;
+    int32_t u2 = qmul(u, u);
+    int32_t ratio;
+    int32_t wave;
+    uint32_t offset = (uint32_t)((uint64_t)part * 343597383u);
+
+    switch (field) {
+    case 0:
+        ratio = 51118 + qmul(72090, u) - qmul(72090, u2);
+        break;
+    case 1:
+        ratio = 88474 - qmul(49152, u);
+        break;
+    case 2:
+        ratio = 36045 + qmul(55706, u);
+        break;
+    case 3:
+        ratio = 40632 + qmul(95027, qmul(u, one - u));
+        break;
+    case 4:
+        wave = field_sine(position, offset);
+        ratio = one + qmul(14418, wave);
+        break;
+    case 5:
+        wave = field_sine(position, offset);
+        ratio = one + qmul(14418, wave);
+        break;
+    case 6:
+        wave = field_sine(position * 2u, part * 42949673u);
+        ratio = 47186 + qmul(32768, u) + qmul(14418, wave);
+        break;
+    default:
+        wave = field_sine(position * 3u, part * 55834628u);
+        ratio = one + qmul(13107, wave);
+        ratio += qmul(5243, field_sine(position * 7u, part * 429496729u));
+        break;
+    }
+
+    return ratio;
+}
+
+static int32_t clock_warp(uint32_t position, uint32_t field)
+{
+    const int32_t one = 65536;
+    int32_t u = (int32_t)position;
+    int32_t wave;
+
+    switch (field) {
+    case 0: return 29491 + qmul(288358, qmul(u, one - u));
+    case 1: return 95027 - qmul(52429, u);
+    case 2: return 39322 + qmul(55706, u);
+    case 3:
+        wave = field_sine(position / 2u, 0u);
+        return 32768 + qmul(81920, wave);
+    case 4:
+        wave = field_sine(position, 0u);
+        return one + qmul(29491, wave);
+    case 5:
+        wave = field_sine(position * 2u, 0u);
+        return one + qmul(19661, wave);
+    case 6: return 36045 + qmul(72090, qmul(u, u));
+    default:
+        wave = field_sine(position * 3u, 0u);
+        return 52429 + qmul(14418, wave) + qmul(9830, field_sine(position * 7u, 0u));
+    }
+}
+
+static uint32_t motion_hz_q16(int32_t motion)
+{
+    uint32_t position = motion < 0 ? 0u
+        : motion > 65536 ? 65536u : (uint32_t)motion;
+    uint32_t index = position >> 12;
+    uint32_t fraction = (position & 4095u) << 4;
+
+    if (index >= 16u)
+        return motion_table_q16[16];
+    return (uint32_t)lerp_q16((int32_t)motion_table_q16[index],
+                              (int32_t)motion_table_q16[index + 1u], fraction);
+}
+
+static uint32_t visual_log_motion_q16_value(int32_t motion)
+{
+    uint32_t position = motion < 0 ? 0u
+        : motion > 65536 ? 65536u : (uint32_t)motion;
+    uint32_t index = position >> 12;
+    uint32_t fraction = (position & 4095u) << 4;
+
+    if (index >= 16u)
+        return visual_log_motion_q16[16];
+    return (uint32_t)lerp_q16((int32_t)visual_log_motion_q16[index],
+                              (int32_t)visual_log_motion_q16[index + 1u],
+                              fraction);
+}
+
+/* Return rate * elapsed_samples / sample_rate as a Q32 phase, without
+ * requiring the target's unavailable 64-bit division helper. */
+static uint32_t visual_phase_from_samples(uint32_t rate_q16,
+                                          uint32_t elapsed_samples)
+{
+    uint32_t seconds = elapsed_samples / NRDLR_SAMPLE_RATE;
+    uint32_t remainder = elapsed_samples % NRDLR_SAMPLE_RATE;
+    uint32_t phase_per_second = rate_q16 << 16;
+    uint32_t fractional = q16_product_div_sample(rate_q16, remainder) << 16;
+    return seconds * phase_per_second + fractional;
+}
+
+static uint32_t visual_elapsed_q16(uint32_t elapsed_samples)
+{
+    uint32_t seconds = elapsed_samples / NRDLR_SAMPLE_RATE;
+    uint32_t remainder = elapsed_samples % NRDLR_SAMPLE_RATE;
+    return (seconds << 16) +
+           q16_product_div_sample(65536u, remainder);
+}
+
+static int32_t normalized_q16(int32_t value)
+{
+    return (value * 65536) / 127;
+}
+
+static int32_t root_hz(int32_t value)
+{
+    if (value <= 66)
+        return 4200 - ((66 - value) * (4200 - 80)) / 66;
+    return 4200 + ((value - 66) * (8000 - 4200)) / 61;
+}
+
+static int32_t shape_q16(int32_t value)
+{
+    return value * 1024;
+}
+
+static void apply_control_values(void)
+{
+    voice.field = voice.encoder_values[0];
+    voice.trig = voice.encoder_values[1];
+    voice.shape = shape_q16(voice.encoder_values[2]);
+    voice.spread = normalized_q16(voice.encoder_values[3]);
+    voice.motion = normalized_q16(voice.encoder_values[4]);
+    voice.root = root_hz(voice.encoder_values[5]);
+    voice.trig_mix = normalized_q16(voice.encoder_values[6]);
+}
+
+static int32_t slew_parameter(int32_t current, int32_t target)
+{
+    int32_t difference = target - current;
+    int32_t step = difference / 256;
+
+    if (!step)
+        step = difference > 0 ? 1 : difference < 0 ? -1 : 0;
+    return current + step;
+}
+
+static int32_t waveform_q15(uint32_t phase, uint32_t mode)
+{
+    if (mode == 0u)
+        return sine_q15(phase);
+    if (mode == 1u)
+        return cosine_q15(phase);
+    return bounded_tangent_q15(phase);
+}
+
+static uint32_t part_mode(uint32_t part)
+{
+    if (voice.trig == 3)
+        return part % 3u;
+    return ((uint32_t)voice.trig +
+            ((part + 1u) * (uint32_t)voice.trig_mix >> 16)) % 3u;
+}
+
+static uint32_t part_frequency(uint32_t position, uint32_t part)
+{
+    int32_t ratio = field_ratio(position, (uint32_t)voice.field, part);
+    int32_t shape_bend = 65536 + qmul(20972, qmul(voice.smooth_shape,
+                                                     (int32_t)(position * 2u) - 65536));
+    int32_t spread_ratio = 65536 + (int32_t)(((uint64_t)part *
+                                               (6554 + qmul(24904, voice.smooth_spread))));
+    int64_t frequency = voice.smooth_root;
+
+    ratio = qmul(ratio, shape_bend);
+    ratio = qmul(ratio, spread_ratio);
+    frequency = (frequency * ratio) >> 16;
+    if (frequency < 20)
+        frequency = 20;
+    if (frequency > 20000)
+        frequency = 20000;
+    return (uint32_t)frequency;
+}
+
+static void reset_parameters(void)
+{
+    voice.parts = 4;
+    voice.position_phase = 0;
+    voice.elapsed_samples = 0;
+    voice.running = 0;
+    voice.held = 0;
+    for (uint32_t role = 0; role < NRDLR_CONTROL_COUNT; ++role)
+        voice.encoder_values[role] = nrdlr_controls[role].initial;
+    apply_control_values();
+    voice.smooth_root = voice.root;
+    voice.smooth_shape = voice.shape;
+    voice.smooth_motion = voice.motion;
+    voice.smooth_spread = voice.spread;
+}
+
+static void nrldlr_panic(void)
+{
+    voice.running = 0;
+    voice.position_phase = 0;
+    for (uint32_t part = 0; part < NRDLR_PART_LIMIT; ++part) {
+        voice.phase[part] = 0;
+        voice.phase_increment[part] = 0;
+    }
+}
+
+static void drain_midi(void)
+{
+    uint32_t packet;
+    int port;
+    while (plat_midi_in(&packet, &port)) {
+        FmMidiMessage message;
+        (void)port;
+        if (fm_midi_decode_packet(packet, &message) && fm_midi_is_panic(&message))
+            nrldlr_panic();
+    }
+}
+
+static void drain_buttons(void)
+{
+    FmGestureEvents events = fm_gesture_update(
+        &voice.gestures, plat_buttons(), NRDLR_PLAY_HOLD_FRAMES);
+
+    if (events.long_press & (1u << B_PLAY))
+        nrldlr_panic();
+    if (events.short_press & (1u << B_PLAY))
+        voice.running = !voice.running;
+    if (events.short_press & (1u << B_SAVE))
+        voice.held = !voice.held;
+    if (events.short_press & (1u << B_HOME))
+        reset_parameters();
+    if (events.pressed & (1u << B_OCTDN) && voice.parts > 1u)
+        --voice.parts;
+    if (events.pressed & (1u << B_OCTUP) && voice.parts < NRDLR_PART_LIMIT)
+        ++voice.parts;
+}
+
+static void drain_encoders(void)
+{
+    for (uint32_t role = 0; role < NRDLR_CONTROL_COUNT; ++role) {
+        int32_t delta = fm_encoder_accelerated_delta(
+            &voice.acceleration[role], plat_enc((int)role));
+        if (voice.held)
+            continue;
+        voice.encoder_values[role] = fm_control_clamp(
+            &nrdlr_controls[role], voice.encoder_values[role] + delta);
+    }
+    if (!voice.held)
+        apply_control_values();
+}
+
+static void update_lights(void)
+{
+    const uint32_t all_buttons = (1u << NB) - 1u;
+    const uint32_t all_keys = (1u << NKEYS) - 1u;
+    const uint32_t play_button = 1u << B_PLAY;
+    uint32_t wave_position = (uint32_t)(voice.position_phase >> 16);
+    uint32_t triangle = wave_position < 32768u
+        ? wave_position << 1 : (65535u - wave_position) << 1;
+    uint32_t key = (triangle * NKEYS) >> 16;
+    uint32_t midi_keys = key < NKEYS ? 1u << key : 1u << (NKEYS - 1u);
+    uint32_t bright_buttons = voice.gestures.previous & all_buttons;
+
+    /* The regular PLAY bit is red; the extra bit selects PLAY's green LED.
+     * Keep exactly one state bright so the transport status is unambiguous. */
+    bright_buttons &= ~play_button;
+    bright_buttons |= voice.running ? play_button : LED_PLAY_GREEN;
+
+    voice.leds.bright_buttons = bright_buttons;
+    voice.leds.dim_buttons = all_buttons & ~(bright_buttons & all_buttons);
+    voice.leds.bright_keys = midi_keys;
+    voice.leds.dim_keys = all_keys & ~midi_keys;
+    voice.leds.physical_keys = 0u;
+    voice.leds.midi_keys = midi_keys;
+    voice.leds.enabled = 1u;
+    plat_lights(bright_buttons, midi_keys, voice.leds.dim_buttons,
+                voice.leds.dim_keys, voice.leds.enabled);
+}
+
+void app_init(void)
+{
+    uint8_t *bytes = (uint8_t *)&voice;
+    for (size_t index = 0; index < sizeof voice; ++index)
+        bytes[index] = 0;
+    reset_parameters();
+}
+
+void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
+{
+    uint32_t master = master_q12 > 4096u ? 4096u : master_q12;
+    drain_midi();
+    if (voice.running)
+        voice.elapsed_samples += n;
+
+    for (uint32_t i = 0; i < n; ++i) {
+        int32_t mixed = 0;
+        uint32_t motion;
+        uint32_t position = (uint32_t)(voice.position_phase >> 16);
+        uint32_t warp = (uint32_t)clock_warp(position,
+                                             (uint32_t)voice.field);
+
+        voice.smooth_root = slew_parameter(voice.smooth_root, voice.root);
+        voice.smooth_shape = slew_parameter(voice.smooth_shape, voice.shape);
+        voice.smooth_motion = slew_parameter(voice.smooth_motion, voice.motion);
+        voice.smooth_spread = slew_parameter(voice.smooth_spread, voice.spread);
+        motion = motion_hz_q16(voice.smooth_motion);
+
+        if (voice.running) {
+            for (uint32_t part = 0; part < voice.parts; ++part) {
+                uint32_t frequency = part_frequency(position, part);
+                voice.phase_increment[part] =
+                    phase_increment_from_frequency(frequency);
+                voice.phase[part] += voice.phase_increment[part];
+                mixed += waveform_q15(voice.phase[part], part_mode(part));
+            }
+            if (voice.parts)
+            mixed /= (int32_t)voice.parts;
+            voice.position_phase += q16_product_div_sample(motion, warp);
+            voice.position_phase &= 0xFFFFFFFFu;
+        } else {
+            mixed = 0;
+        }
+        mixed = (mixed * (int32_t)master) / 4096;
+        mixed *= 256;
+        lr[2 * i] = (int32_t)mixed;
+        lr[2 * i + 1] = (int32_t)mixed;
+    }
+}
+
+void app_panic(void) { nrldlr_panic(); }
+
+static void int_text(int32_t value, char *out)
+{
+    char digits[16];
+    int count = 0;
+    uint32_t magnitude = (uint32_t)(value < 0 ? -value : value);
+
+    do {
+        digits[count++] = (char)('0' + magnitude % 10u);
+        magnitude /= 10u;
+    } while (magnitude && count < (int)sizeof digits);
+    if (value < 0)
+        *out++ = '-';
+    while (count)
+        *out++ = digits[--count];
+    *out = 0;
+}
+
+static void append_text(char **out, const char *text)
+{
+    while (*text)
+        *(*out)++ = *text++;
+    **out = 0;
+}
+
+static void append_int(char **out, int32_t value)
+{
+    char number[16];
+    int_text(value, number);
+    append_text(out, number);
+}
+
+static void draw_nr_segment(int32_t x0, int32_t y0, int32_t x1, int32_t y1,
+                            int color)
+{
+    int32_t dx = x1 - x0;
+    int32_t dy = y1 - y0;
+    int32_t steps = dx < 0 ? -dx : dx;
+    int32_t vertical = dy < 0 ? -dy : dy;
+    if (vertical > steps)
+        steps = vertical;
+    if (!steps)
+        steps = 1;
+    for (int32_t step = 0; step <= steps; ++step) {
+        int32_t x = x0 + (dx * step) / steps;
+        int32_t y = y0 + (dy * step) / steps;
+        cv_rect(x, y, 1, 1, color);
+    }
+}
+
+static void draw_nrdlr_splash_row(const uint8_t *row, uint32_t y)
+{
+    uint32_t x = 0;
+    while (x < nrdlr_splash_width) {
+        uint32_t color_index = (row[x >> 1] >> ((x & 1u) * 4u)) & 0x0Fu;
+        uint32_t start = x++;
+        while (x < nrdlr_splash_width
+               && (((row[x >> 1] >> ((x & 1u) * 4u)) & 0x0Fu)
+                   == color_index))
+            ++x;
+        cv_rect((int32_t)start, (int32_t)y, (int32_t)(x - start), 1,
+                nrdlr_splash_colors[color_index]);
+    }
+}
+
+static void draw_nrdlr_splash(void)
+{
+    static uint8_t window[4096];
+    static uint8_t row[120];
+    uint32_t input = 0;
+    uint32_t output = 0;
+    uint32_t window_position = 0;
+    uint32_t row_bytes = 0;
+    uint8_t control = 0;
+    uint8_t control_bits = 0;
+
+    cv_begin(nrdlr_splash_width, nrdlr_splash_height,
+             nrdlr_splash_colors[0]);
+    while (output < nrdlr_splash_width * nrdlr_splash_height
+           && input < nrdlr_splash_data_size) {
+        if (!control_bits) {
+            control = nrdlr_splash_data[input++];
+            control_bits = 8;
+        }
+        if (control & 1u) {
+            uint8_t value = nrdlr_splash_data[input++];
+            window[window_position] = value;
+            row[row_bytes++] = value;
+            window_position = (window_position + 1u) & 4095u;
+            ++output;
+            if (row_bytes == 120u) {
+                draw_nrdlr_splash_row(row, (output / 120u) - 1u);
+                row_bytes = 0;
+            }
+        } else {
+            uint32_t offset = ((uint32_t)nrdlr_splash_data[input] << 4)
+                | ((uint32_t)nrdlr_splash_data[input + 1u] >> 4);
+            uint32_t length = (nrdlr_splash_data[input + 1u] & 0x0Fu) + 3u;
+            input += 2u;
+            for (uint32_t i = 0; i < length
+                         && output < nrdlr_splash_width * nrdlr_splash_height;
+                 ++i) {
+                uint8_t value = window[(window_position - offset) & 4095u];
+                window[window_position] = value;
+                row[row_bytes++] = value;
+                window_position = (window_position + 1u) & 4095u;
+                ++output;
+                if (row_bytes == 120u) {
+                    draw_nrdlr_splash_row(row, (output / 120u) - 1u);
+                    row_bytes = 0;
+                }
+            }
+        }
+        control >>= 1;
+        --control_bits;
+    }
+    cv_blit(0, 0);
+}
+
+void app_splash(void)
+{
+    draw_nrdlr_splash();
+#ifndef PLAT_HOST
+    fm1_delay_ms(3000u);
+#endif
+}
+
+static void visual_coefficients(int32_t *a, int32_t *b, int32_t *c,
+                                int32_t *d)
+{
+    int32_t shape = voice.shape;
+    uint32_t field = (uint32_t)voice.field;
+    int32_t shape_scale = 65536 + qmul(shape, 42598);
+
+    *a = visual_field_a[field] + qmul(shape, 22938);
+    *b = qmul(visual_field_b[field], shape_scale);
+    *c = visual_field_c[field] + qmul(shape, 14418);
+    *d = qmul(visual_field_d[field], 65536 - qmul(shape, 22938));
+}
+
+static int32_t visual_polynomial(int32_t x, int32_t a, int32_t b,
+                                 int32_t c, int32_t d)
+{
+    int32_t x2 = qmul(x, x);
+    int32_t x3 = qmul(x2, x);
+    return qmul(a, x3) + qmul(b, x2) + qmul(c, x) + d;
+}
+
+static int32_t visual_integral(int32_t x, int32_t a, int32_t b,
+                               int32_t c, int32_t d)
+{
+    int32_t x2 = qmul(x, x);
+    int32_t x3 = qmul(x2, x);
+    int32_t x4 = qmul(x2, x2);
+    return qmul(a, x4) / 4 + qmul(b, x3) / 3 +
+           qmul(c, x2) / 2 + qmul(d, x);
+}
+
+static uint32_t nr_visual_phase(int32_t x, int32_t y, uint32_t part,
+                                int32_t a, int32_t b, int32_t c, int32_t d,
+                                uint32_t time_q16)
+{
+    int32_t q = (x + y) / 2;
+    int32_t root_cycles = ((int32_t)voice.root * 65536) / 520;
+    uint32_t spread_step = 6554u + (uint32_t)qmul(24904, voice.spread);
+    uint32_t part_scale = 65536u + part * spread_step;
+    int32_t time_x = q + qmul((int32_t)time_q16, 655);
+    int32_t cycles = qmul(qmul(q, root_cycles), (int32_t)part_scale);
+    uint32_t phase;
+
+    cycles += qmul((int32_t)time_q16,
+                   (int32_t)qmul((int32_t)visual_log_motion_q16_value(
+                       voice.motion), 52429));
+    cycles += qmul(visual_integral(time_x, a, b, c, d), 7864);
+    phase = (uint32_t)cycles << 16;
+    /* The JavaScript term is radians outside the 2π-scaled expression;
+     * convert .9 radians to .9/(2π) turns here. */
+    phase += (uint32_t)(qmul(x - y, 9384) * (int32_t)part) << 16;
+    return phase;
+}
+
+static int32_t nr_graph_surface(int32_t x, int32_t y)
+{
+    int32_t a;
+    int32_t b;
+    int32_t c;
+    int32_t d;
+    int32_t q = (x + y) / 2;
+    int32_t time_q16 = (int32_t)visual_elapsed_q16(voice.elapsed_samples);
+    uint32_t clock_log = visual_log_motion_q16_value(voice.motion);
+    uint32_t ocean_clock = 5243u + (uint32_t)qmul(983, clock_log);
+    uint32_t ocean_phase;
+    int32_t ocean;
+    int32_t total = 0;
+    int32_t visible;
+    int32_t polynomial;
+    int32_t amplitude;
+
+    visual_coefficients(&a, &b, &c, &d);
+    ocean_phase = (uint32_t)qmul(q, 40632) << 16;
+    ocean_phase += visual_phase_from_samples(ocean_clock,
+                                             voice.elapsed_samples);
+    ocean_phase += (uint32_t)(qmul(visual_integral(q, a, b, c, d), 5243))
+                   << 16;
+    ocean = qmul(sine_q15(ocean_phase), 47186);
+
+    for (uint32_t part = 0; part < voice.parts; ++part) {
+        uint32_t phase = nr_visual_phase(x, y, part, a, b, c, d,
+                                         (uint32_t)time_q16);
+        int32_t wave = waveform_q15(phase, part_mode(part));
+        int32_t weight = 58982 - (int32_t)part * 5243;
+        total += qmul(wave, weight);
+    }
+    if (voice.parts)
+        total /= (int32_t)voice.parts;
+    visible = qmul(ocean, 38011) + qmul(total, 40632);
+
+    polynomial = visual_polynomial(q, a, b, c, d);
+    if (polynomial < 0)
+        polynomial = -polynomial;
+    amplitude = 22938 + qmul(polynomial, 15729);
+    if (amplitude > 95027)
+        amplitude = 95027;
+    return qmul(visible, amplitude);
+}
+
+static int32_t nr_project_x(int32_t x, int32_t y)
+{
+    return 120 + ((x - y) * 42) / 65536;
+}
+
+static int32_t nr_project_y(int32_t x, int32_t y, int32_t z)
+{
+    return 142 + ((x + y) * 19) / 65536 - (z * 52) / 32768;
+}
+
+static void draw_nr_field_graph(void)
+{
+    const int32_t one = 65536;
+
+    /* Projected XY plane and axes, matching the browser diagnostic. */
+    for (int32_t tick = -4; tick <= 4; ++tick) {
+        int32_t q = tick * one / 4;
+        draw_nr_segment(nr_project_x(-one, q), nr_project_y(-one, q, 0),
+                        nr_project_x(one, q), nr_project_y(one, q, 0),
+                        NRDLR_GRID_COLOR);
+        draw_nr_segment(nr_project_x(q, -one), nr_project_y(q, -one, 0),
+                        nr_project_x(q, one), nr_project_y(q, one, 0),
+                        NRDLR_GRID_COLOR);
+    }
+    draw_nr_segment(nr_project_x(-one, 0), nr_project_y(-one, 0, 0),
+                    nr_project_x(one, 0), nr_project_y(one, 0, 0),
+                    NRDLR_AXIS_COLOR);
+    draw_nr_segment(nr_project_x(0, -one), nr_project_y(0, -one, 0),
+                    nr_project_x(0, one), nr_project_y(0, one, 0),
+                    NRDLR_AXIS_COLOR);
+    draw_nr_segment(120, 142, 120, 142 - 2 * 52, NRDLR_LIME_COLOR);
+
+    for (uint32_t row = 0; row <= 8u; ++row) {
+        int32_t y = (int32_t)row * one / 4 - one;
+        int32_t previous_x = 0;
+        int32_t previous_y = 0;
+        for (uint32_t column = 0; column <= 32u; ++column) {
+            int32_t x = (int32_t)column * one / 16 - one;
+            int32_t z = nr_graph_surface(x, y);
+            int32_t screen_x = nr_project_x(x, y);
+            int32_t screen_y = nr_project_y(x, y, z);
+            if (column)
+                draw_nr_segment(previous_x, previous_y, screen_x, screen_y,
+                                row & 1u ? NRDLR_LIME_COLOR : NRDLR_OLIVE_COLOR);
+            previous_x = screen_x;
+            previous_y = screen_y;
+        }
+    }
+    for (uint32_t column = 0; column <= 8u; ++column) {
+        int32_t x = (int32_t)column * one / 4 - one;
+        int32_t previous_x = 0;
+        int32_t previous_y = 0;
+        for (uint32_t row = 0; row <= 32u; ++row) {
+            int32_t y = (int32_t)row * one / 16 - one;
+            int32_t z = nr_graph_surface(x, y);
+            int32_t screen_x = nr_project_x(x, y);
+            int32_t screen_y = nr_project_y(x, y, z);
+            if (row)
+                draw_nr_segment(previous_x, previous_y, screen_x, screen_y,
+                                NRDLR_ORANGE_COLOR);
+            previous_x = screen_x;
+            previous_y = screen_y;
+        }
+    }
+
+    cv_text(224, 137, &FONT_XS, "X", NRDLR_LABEL_COLOR);
+    cv_text(13, 137, &FONT_XS, "Y", NRDLR_LABEL_COLOR);
+    cv_text(126, 70, &FONT_XS, "Z", NRDLR_LIME_COLOR);
+}
+
+static void draw_ui(void)
+{
+    char value[16];
+    char line[48];
+    char *cursor;
+    uint32_t signature = 2166136261u;
+
+    signature = fm_display_signature_mix(signature,
+                                         (uint32_t)(voice.position_phase >> 22));
+    signature = fm_display_signature_mix(signature,
+                                         voice.elapsed_samples >> 10);
+    signature = fm_display_signature_mix(signature, voice.running);
+    signature = fm_display_signature_mix(signature, voice.parts);
+    for (uint32_t role = 0; role < NRDLR_CONTROL_COUNT; ++role)
+        signature = fm_display_signature_mix(signature,
+                                             (uint32_t)voice.encoder_values[role]);
+    if (!fm_display_should_redraw(&voice.display, signature))
+        return;
+
+    cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, NRDLR_BACKGROUND_COLOR);
+    cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
+    cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
+
+    cursor = line;
+    append_text(&cursor, field_names[voice.field]);
+    append_text(&cursor, " . ");
+    append_int(&cursor, voice.root);
+    append_text(&cursor, "HZ . ");
+    append_int(&cursor, voice.parts);
+    append_text(&cursor, "P");
+    cv_text(28, 28, &FONT_B, line, NRDLR_LIME_COLOR);
+    {
+        uint32_t tenths = (voice.elapsed_samples /
+                           (NRDLR_SAMPLE_RATE / 10u)) % 1000u;
+        int_text((int32_t)(tenths / 10u), value);
+        cursor = value;
+        while (*cursor)
+            ++cursor;
+        *cursor++ = '.';
+        *cursor++ = (char)('0' + tenths % 10u);
+        *cursor++ = 'S';
+        *cursor = 0;
+    }
+    cv_text(194, 28, &FONT_B, value, NRDLR_LABEL_COLOR);
+
+    cursor = line;
+    append_text(&cursor, ". ");
+    append_text(&cursor, trig_names[voice.trig]);
+    append_text(&cursor, " ");
+    append_int(&cursor, (voice.encoder_values[6] * 100) / 127);
+    append_text(&cursor, "%");
+    cv_text(28, 43, &FONT_B, line, NRDLR_LIME_COLOR);
+
+    draw_nr_field_graph();
+    cv_blit(0, 0);
+}
+
+void app_ui_init(void)
+{
+    lcd_fill(0, 0, 240, 240, C_BLACK);
+}
+
+void app_frame(void)
+{
+    drain_buttons();
+    drain_encoders();
+    update_lights();
+    draw_ui();
+}
+
+void app_input_only(void) {}
+void app_say(const char *a, const char *b) { (void)a; (void)b; }
+
+static int same_text(const char *a, const char *b)
+{
+    while (*a && *a == *b) {
+        ++a;
+        ++b;
+    }
+    return *a == *b;
+}
+
+int app_expect(const char *what, int *got)
+{
+    if (same_text(what, "running")) *got = voice.running;
+    else if (same_text(what, "held")) *got = voice.held;
+    else if (same_text(what, "field")) *got = voice.field;
+    else if (same_text(what, "root")) *got = voice.root;
+    else if (same_text(what, "shape")) *got = voice.shape;
+    else if (same_text(what, "trig")) *got = voice.trig;
+    else if (same_text(what, "trig_mix")) *got = voice.trig_mix;
+    else if (same_text(what, "motion")) *got = voice.motion;
+    else if (same_text(what, "spread")) *got = voice.spread;
+    else if (same_text(what, "parts")) *got = voice.parts;
+    else if (same_text(what, "audio_active")) *got = voice.running;
+    else if (same_text(what, "led_keys")) *got = (int)voice.leds.bright_keys;
+    else if (same_text(what, "play_led_green"))
+        *got = (voice.leds.bright_buttons & LED_PLAY_GREEN) != 0u;
+    else if (same_text(what, "play_led_red"))
+        *got = (voice.leds.bright_buttons & (1u << B_PLAY)) != 0u;
+    else if (same_text(what, "note")) *got = -1;
+    else if (same_text(what, "app_name")) *got = 5;
+    else return 0;
+    return 1;
+}
