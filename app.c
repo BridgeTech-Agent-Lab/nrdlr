@@ -5,6 +5,7 @@
 #include "framework/control.h"
 #include "framework/display.h"
 #include "framework/encoder.h"
+#include "framework/fx.h"
 #include "framework/gesture.h"
 #include "framework/led.h"
 #include "framework/midi.h"
@@ -52,6 +53,9 @@ typedef struct {
     FmGestureRouter gestures;
     FmEncoderAcceleration acceleration[NRDLR_CONTROL_COUNT];
     int32_t encoder_values[NRDLR_CONTROL_COUNT];
+    FmFxShell fx;
+    int32_t crusher_sample;
+    uint32_t crusher_hold_count;
     FmDisplayState display;
     FmLedFrame leds;
 } NrdlrVoice;
@@ -66,6 +70,17 @@ static const FmControlDescriptor nrdlr_controls[NRDLR_CONTROL_COUNT] = {
     {4, "K2", "motion", 0, 127, 70, FM_CONTROL_EDITABLE},
     {5, "K3", "root", 0, 127, 66, FM_CONTROL_EDITABLE},
     {6, "K4", "variation", 0, 127, 0, FM_CONTROL_EDITABLE},
+};
+
+static const FmControlDescriptor bitcrusher_parameters[] = {
+    {20u, "BITS", "bits", 1, 16, 12, FM_CONTROL_EDITABLE},
+    {21u, "RATE", "hold", 0, 127, 0, FM_CONTROL_EDITABLE},
+    {22u, "MIX", "percent", 0, 127, 127, FM_CONTROL_EDITABLE},
+    {23u, "LEVEL", "percent", 0, 127, 127, FM_CONTROL_EDITABLE}
+};
+
+static const FmFxDescriptor nrdlr_fx_descriptors[] = {
+    {300u, "BIT CRUSH", 4u, bitcrusher_parameters}
 };
 
 static const char *const field_names[8] = {
@@ -331,6 +346,42 @@ static void apply_control_values(void)
     voice.trig_mix = normalized_q16(voice.encoder_values[6]);
 }
 
+static int32_t bitcrusher_quantize(int32_t sample, int32_t bits)
+{
+    int32_t step;
+    int32_t magnitude;
+
+    if (bits >= 16)
+        return sample;
+    if (bits < 1)
+        bits = 1;
+    step = 1 << (16 - bits);
+    magnitude = sample < 0 ? -sample : sample;
+    magnitude = ((magnitude + step / 2) / step) * step;
+    return sample < 0 ? -magnitude : magnitude;
+}
+
+static int32_t bitcrusher_process(int32_t sample)
+{
+    int32_t bits = fm_fx_shell_value(&voice.fx, 0u);
+    int32_t rate = fm_fx_shell_value(&voice.fx, 1u);
+    int32_t mix = fm_fx_shell_value(&voice.fx, 2u);
+    int32_t level = fm_fx_shell_value(&voice.fx, 3u);
+    uint32_t hold = 1u + ((uint32_t)rate * 63u) / 127u;
+    int32_t dry = sample;
+    int32_t wet;
+
+    if (!voice.crusher_hold_count || voice.crusher_hold_count >= hold) {
+        voice.crusher_sample = bitcrusher_quantize(sample, bits);
+        voice.crusher_hold_count = 1u;
+    } else {
+        ++voice.crusher_hold_count;
+    }
+    wet = voice.crusher_sample;
+    sample = dry + ((wet - dry) * mix) / 127;
+    return (sample * level) / 127;
+}
+
 static int32_t slew_parameter(int32_t current, int32_t target)
 {
     int32_t difference = target - current;
@@ -391,12 +442,16 @@ static void reset_parameters(void)
     voice.smooth_shape = voice.shape;
     voice.smooth_motion = voice.motion;
     voice.smooth_spread = voice.spread;
+    voice.crusher_sample = 0;
+    voice.crusher_hold_count = 0;
 }
 
 static void nrldlr_panic(void)
 {
     voice.running = 0;
     voice.position_phase = 0;
+    voice.crusher_sample = 0;
+    voice.crusher_hold_count = 0;
     for (uint32_t part = 0; part < NRDLR_PART_LIMIT; ++part) {
         voice.phase[part] = 0;
         voice.phase_increment[part] = 0;
@@ -422,6 +477,17 @@ static void drain_buttons(void)
 
     if (events.long_press & (1u << B_PLAY))
         nrldlr_panic();
+    if (voice.fx.active) {
+        if (events.pressed & (1u << B_FX))
+            fm_fx_shell_exit(&voice.fx);
+        if (events.pressed & (1u << B_SEL))
+            fm_fx_shell_cycle(&voice.fx);
+        return;
+    }
+    if (events.pressed & (1u << B_FX)) {
+        fm_fx_shell_enter(&voice.fx);
+        return;
+    }
     if (events.short_press & (1u << B_PLAY))
         voice.running = !voice.running;
     if (events.short_press & (1u << B_SAVE))
@@ -439,6 +505,10 @@ static void drain_encoders(void)
     for (uint32_t role = 0; role < NRDLR_CONTROL_COUNT; ++role) {
         int32_t delta = fm_encoder_accelerated_delta(
             &voice.acceleration[role], plat_enc((int)role));
+        if (voice.fx.active && role >= EN_K1 && role <= EN_K4) {
+            fm_fx_shell_adjust(&voice.fx, role - EN_K1, delta);
+            continue;
+        }
         if (voice.held)
             continue;
         voice.encoder_values[role] = fm_control_clamp(
@@ -459,6 +529,9 @@ static void update_lights(void)
     uint32_t key = (triangle * NKEYS) >> 16;
     uint32_t midi_keys = key < NKEYS ? 1u << key : 1u << (NKEYS - 1u);
     uint32_t bright_buttons = voice.gestures.previous & all_buttons;
+
+    if (voice.fx.active)
+        bright_buttons |= 1u << B_FX;
 
     /* The regular PLAY bit is red; the extra bit selects PLAY's green LED.
      * Keep exactly one state bright so the transport status is unambiguous. */
@@ -482,6 +555,10 @@ void app_init(void)
     for (size_t index = 0; index < sizeof voice; ++index)
         bytes[index] = 0;
     reset_parameters();
+    fm_fx_shell_init(&voice.fx);
+    for (uint32_t index = 0; index < sizeof nrdlr_fx_descriptors /
+                                  sizeof nrdlr_fx_descriptors[0]; ++index)
+        fm_fx_shell_register(&voice.fx, &nrdlr_fx_descriptors[index]);
 }
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
@@ -519,6 +596,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         } else {
             mixed = 0;
         }
+        mixed = bitcrusher_process(mixed);
         mixed = (mixed * (int32_t)master) / 4096;
         mixed *= 256;
         lr[2 * i] = (int32_t)mixed;
@@ -835,6 +913,12 @@ static void draw_ui(void)
     signature = fm_display_signature_mix(signature,
                                          voice.elapsed_samples >> 10);
     signature = fm_display_signature_mix(signature, voice.running);
+    signature = fm_display_signature_mix(signature, voice.fx.active);
+    signature = fm_display_signature_mix(signature, voice.fx.selected);
+    for (uint32_t parameter = 0; parameter < FM_FX_PARAMETER_COUNT;
+         ++parameter)
+        signature = fm_display_signature_mix(
+            signature, (uint32_t)fm_fx_shell_value(&voice.fx, parameter));
     signature = fm_display_signature_mix(signature, voice.parts);
     for (uint32_t role = 0; role < NRDLR_CONTROL_COUNT; ++role)
         signature = fm_display_signature_mix(signature,
@@ -843,6 +927,39 @@ static void draw_ui(void)
         return;
 
     cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, NRDLR_BACKGROUND_COLOR);
+    if (voice.fx.active) {
+        const FmFxDescriptor *effect = fm_fx_shell_selected(&voice.fx);
+        static const int32_t parameter_x[] = {8, 68, 128, 188};
+        cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
+        cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
+        cv_text(28, 28, &FONT_B, "FX", NRDLR_LIME_COLOR);
+        cv_text(184, 28, &FONT_XS, "FX EXIT", NRDLR_LABEL_COLOR);
+        if (effect)
+            cv_text(28, 55, &FONT_M, effect->name, NRDLR_LIME_COLOR);
+        cv_text(28, 78, &FONT_XS, "SEL CYCLES EFFECT", NRDLR_LABEL_COLOR);
+        for (uint32_t parameter = 0; parameter < FM_FX_PARAMETER_COUNT;
+             ++parameter) {
+            int32_t x = parameter_x[parameter];
+            const char *name = effect &&
+                    parameter < effect->parameter_count
+                ? effect->parameters[parameter].name : "--";
+            int32_t parameter_value = fm_fx_shell_value(&voice.fx, parameter);
+            const FmControlDescriptor *control = effect &&
+                    parameter < effect->parameter_count
+                ? &effect->parameters[parameter] : 0;
+            int32_t bar_width = control && control->maximum > control->minimum
+                ? (parameter_value - control->minimum) * 40 /
+                  (control->maximum - control->minimum) : 0;
+            cv_text(x, 132, &FONT_XS, name, NRDLR_LABEL_COLOR);
+            int_text(parameter_value, value);
+            cv_text(x, 148, &FONT_B, value, NRDLR_LIME_COLOR);
+            cv_rect(x, 180, 40, 3, NRDLR_GRID_COLOR);
+            cv_rect(x, 180, bar_width, 3, NRDLR_ORANGE_COLOR);
+        }
+        cv_text(28, 218, &FONT_XS, "K1-K4 PARAMETERS", NRDLR_LABEL_COLOR);
+        cv_blit(0, 0);
+        return;
+    }
     cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
     cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
 
@@ -923,6 +1040,14 @@ int app_expect(const char *what, int *got)
         *got = (voice.leds.bright_buttons & LED_PLAY_GREEN) != 0u;
     else if (same_text(what, "play_led_red"))
         *got = (voice.leds.bright_buttons & (1u << B_PLAY)) != 0u;
+    else if (same_text(what, "fx_page")) *got = voice.fx.active;
+    else if (same_text(what, "fx_selected"))
+        *got = voice.fx.active ? (int)voice.fx.selected : -1;
+    else if (what[0] == 'f' && what[1] == 'x' && what[2] == '_'
+             && what[3] == 'p' && what[4] == 'a' && what[5] == 'r'
+             && what[6] == 'a' && what[7] == 'm' && what[8] >= '0'
+             && what[8] <= '3' && what[9] == 0)
+        *got = fm_fx_shell_value(&voice.fx, what[8] - '0');
     else if (same_text(what, "note")) *got = -1;
     else if (same_text(what, "app_name")) *got = 5;
     else return 0;

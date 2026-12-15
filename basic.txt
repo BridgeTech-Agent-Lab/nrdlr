@@ -8,6 +8,26 @@ expect trig 0
 expect led_keys 1
 expect play_led_green 1
 
+# The reusable FX shell is intentionally minimal: FX opens/closes it, SEL
+# cycles the registered effect, and K1-K4 route to Bit Crusher parameters.
+tap FX
+wait 30
+expect fx_page 1
+expect fx_selected 0
+expect fx_param0 12
+expect fx_param1 0
+turn K1 -2
+turn K2 4
+wait 30
+expect fx_param0 10
+expect fx_param1 4
+tap SEL
+wait 30
+expect fx_selected 0
+tap FX
+wait 30
+expect fx_page 0
+
 # The keybed is deliberately not a pitch source for the drone.
 key 0 down 100 0
 wait 100

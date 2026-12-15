@@ -195,6 +195,15 @@ jobs:
           grep -Fq '#define APP_SPLASH' nrdlr/app.h
           grep -Fq 'nrdlr_splash_data_size' nrdlr/ui/nrdlr_splash_assets.h
           grep -Fq 'fm_encoder_accelerated_delta' nrdlr/app.c
+          grep -Fq '#include "framework/fx.h"' nrdlr/app.c
+          grep -Fq 'fm_fx_shell_register' nrdlr/app.c
+          grep -Fq 'fm_fx_shell_cycle' nrdlr/app.c
+          grep -Fq 'fm_fx_shell_adjust' nrdlr/app.c
+          grep -Fq 'bitcrusher_quantize' nrdlr/app.c
+          grep -Fq 'bitcrusher_process' nrdlr/app.c
+          grep -Fq 'BIT CRUSH' nrdlr/app.c
+          grep -Fq 'expect fx_page 1' nrdlr/tests/basic.txt
+          grep -Fq 'expect fx_param0 10' nrdlr/tests/basic.txt
           test -s nrdlr/framework/fx.h
           grep -Fq 'fm_gesture_update' nrdlr/app.c
           grep -Fq 'plat_lights(bright_buttons, midi_keys' nrdlr/app.c
