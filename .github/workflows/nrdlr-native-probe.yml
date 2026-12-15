@@ -79,6 +79,8 @@ jobs:
           /tmp/nrdlr-display-test
           cc -std=c99 -Wall -Wextra -Werror -Iproject project/framework/led_test.c -o /tmp/nrdlr-led-test
           /tmp/nrdlr-led-test
+          cc -std=c99 -Wall -Wextra -Werror -Iproject project/framework/fx_test.c -o /tmp/nrdlr-fx-test
+          /tmp/nrdlr-fx-test
 
       - name: Overlay NRDLR and Foundation services
         shell: bash
@@ -95,6 +97,7 @@ jobs:
           cp project/framework/control.h fm1-base/nrdlr/framework/control.h
           cp project/framework/display.h fm1-base/nrdlr/framework/display.h
           cp project/framework/encoder.h fm1-base/nrdlr/framework/encoder.h
+          cp project/framework/fx.h fm1-base/nrdlr/framework/fx.h
           cp project/framework/gesture.h fm1-base/nrdlr/framework/gesture.h
           cp project/framework/led.h fm1-base/nrdlr/framework/led.h
           cp project/framework/midi.h fm1-base/nrdlr/framework/midi.h
@@ -192,6 +195,7 @@ jobs:
           grep -Fq '#define APP_SPLASH' nrdlr/app.h
           grep -Fq 'nrdlr_splash_data_size' nrdlr/ui/nrdlr_splash_assets.h
           grep -Fq 'fm_encoder_accelerated_delta' nrdlr/app.c
+          test -s nrdlr/framework/fx.h
           grep -Fq 'fm_gesture_update' nrdlr/app.c
           grep -Fq 'plat_lights(bright_buttons, midi_keys' nrdlr/app.c
           grep -Fq 'LED_PLAY_GREEN' nrdlr/app.c
