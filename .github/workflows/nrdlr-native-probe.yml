@@ -216,6 +216,13 @@ jobs:
           grep -Fq 'voice.midi_page' nrdlr/app.c
           grep -Fq 'fm_midi_channel_allowed' nrdlr/app.c
           grep -Fq 'voice.cc_seen' nrdlr/app.c
+          grep -Fq '#include "touch.h"' nrdlr/app.c
+          grep -Fq 'static void drain_touch' nrdlr/app.c
+          grep -Fq 'static int gate_source_active' nrdlr/app.c
+          grep -Fq 'midi_gate_note' nrdlr/app.c
+          grep -Fq 'expect gate_muted 1' nrdlr/tests/basic.txt
+          grep -Fq 'expect gate_open 1' nrdlr/tests/basic.txt
+          grep -Fq 'midi 93 3C 64' nrdlr/tests/basic.txt
           grep -Fq 'static void adjust_parts' nrdlr/app.c
           grep -Fq 'adjust_parts(events.pressed)' nrdlr/app.c
           grep -Fq 'PLAY EXIT' nrdlr/app.c

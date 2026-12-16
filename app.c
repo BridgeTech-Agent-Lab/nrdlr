@@ -9,6 +9,7 @@
 #include "framework/gesture.h"
 #include "framework/led.h"
 #include "framework/midi.h"
+#include "touch.h"
 #include "ui/nrdlr_nerd_face_assets.h"
 #include "ui/nrdlr_splash_assets.h"
 
@@ -58,6 +59,8 @@ typedef struct {
     uint8_t cc_seen;
     uint8_t cc_number;
     uint8_t cc_value;
+    uint32_t touch_keys;
+    uint8_t midi_notes[128];
     FmGestureRouter gestures;
     FmEncoderAcceleration acceleration[NRDLR_CONTROL_COUNT];
     int32_t encoder_values[NRDLR_CONTROL_COUNT];
@@ -462,6 +465,9 @@ static void reset_parameters(void)
 static void nrldlr_panic(void)
 {
     voice.running = 0;
+    voice.touch_keys = touch_keys();
+    for (uint32_t note = 0; note < 128u; ++note)
+        voice.midi_notes[note] = 0;
     voice.position_phase = 0;
     voice.crusher_sample = 0;
     voice.crusher_hold_count = 0;
@@ -469,6 +475,29 @@ static void nrldlr_panic(void)
         voice.phase[part] = 0;
         voice.phase_increment[part] = 0;
     }
+}
+
+static void midi_gate_note(int on, int note)
+{
+    if (note < 0 || note > 127)
+        return;
+    if (on) {
+        if (voice.midi_notes[note] < 255u)
+            ++voice.midi_notes[note];
+    } else if (voice.midi_notes[note]) {
+        --voice.midi_notes[note];
+    }
+}
+
+static int gate_source_active(void)
+{
+    if (voice.touch_keys)
+        return 1;
+    for (uint32_t note = 0; note < 128u; ++note) {
+        if (voice.midi_notes[note])
+            return 1;
+    }
+    return 0;
 }
 
 static void drain_midi(void)
@@ -480,8 +509,10 @@ static void drain_midi(void)
         (void)port;
         if (!fm_midi_decode_packet(packet, &message))
             continue;
-        if (fm_midi_is_panic(&message))
+        if (fm_midi_is_panic(&message)) {
             nrldlr_panic();
+            continue;
+        }
         if (!fm_midi_channel_allowed(message.channel,
                                      (uint8_t)(voice.midi_channel - 1u), 0))
             continue;
@@ -489,8 +520,19 @@ static void drain_midi(void)
             voice.cc_seen = 1u;
             voice.cc_number = message.data1;
             voice.cc_value = message.data2;
+            continue;
         }
+        if (message.status == 0x90u && message.data2)
+            midi_gate_note(1, message.data1);
+        else if (message.status == 0x80u
+                 || (message.status == 0x90u && !message.data2))
+            midi_gate_note(0, message.data1);
     }
+}
+
+static void drain_touch(void)
+{
+    voice.touch_keys = touch_keys();
 }
 
 static void adjust_parts(uint32_t pressed)
@@ -619,6 +661,7 @@ void app_init(void)
         bytes[index] = 0;
     reset_parameters();
     voice.midi_channel = NRDLR_MIDI_CHANNEL_MIN;
+    voice.touch_keys = touch_keys();
     fm_fx_shell_init(&voice.fx);
     for (uint32_t index = 0; index < sizeof nrdlr_fx_descriptors /
                                   sizeof nrdlr_fx_descriptors[0]; ++index)
@@ -657,6 +700,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             mixed /= (int32_t)voice.parts;
             voice.position_phase += q16_product_div_sample(motion, warp);
             voice.position_phase &= 0xFFFFFFFFu;
+            if (gate_source_active())
+                mixed = 0;
         } else {
             mixed = 0;
         }
@@ -1158,6 +1203,7 @@ void app_ui_init(void)
 
 void app_frame(void)
 {
+    drain_touch();
     drain_buttons();
     drain_encoders();
     update_lights();
@@ -1189,6 +1235,11 @@ int app_expect(const char *what, int *got)
     else if (same_text(what, "spread")) *got = voice.spread;
     else if (same_text(what, "parts")) *got = voice.parts;
     else if (same_text(what, "audio_active")) *got = voice.running;
+    else if (same_text(what, "gate_sources")) *got = gate_source_active();
+    else if (same_text(what, "gate_muted"))
+        *got = voice.running && gate_source_active();
+    else if (same_text(what, "gate_open"))
+        *got = voice.running && !gate_source_active();
     else if (same_text(what, "credits_page")) *got = voice.credits_page;
     else if (same_text(what, "midi_page")) *got = voice.midi_page;
     else if (same_text(what, "midi_channel")) *got = voice.midi_channel;

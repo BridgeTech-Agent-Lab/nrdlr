@@ -72,9 +72,35 @@ expect midi_page 0
 key 0 down 100 0
 wait 100
 expect note -1
+expect gate_sources 1
+expect gate_muted 0
 key 0 up
 wait 50
 expect note -1
+expect gate_sources 0
+
+# In the stopped state keys are only gate sources. Once PLAY starts the drone,
+# holding any key or accepted MIDI note mutes the running field until release.
+tap PLAY
+wait 100
+expect running 1
+expect gate_open 1
+key 0 down 100 0
+wait 50
+expect gate_muted 1
+expect gate_open 0
+key 0 up
+wait 50
+expect gate_open 1
+midi 93 3C 64
+wait 30
+expect gate_muted 1
+midi 83 3C 0
+wait 30
+expect gate_open 1
+tap PLAY
+wait 50
+expect running 0
 
 # Handoff regression scene: arc, 8000 Hz, cosine, 48% variation, 0.08 Hz
 # motion, 35% spread, four parts.
