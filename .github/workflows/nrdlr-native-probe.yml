@@ -221,6 +221,9 @@ jobs:
           grep -Fq 'bounded_tangent_q15' nrdlr/app.c
           grep -Fq 'slew_parameter' nrdlr/app.c
           grep -Fq 'draw_nr_field_graph' nrdlr/app.c
+          grep -Fq '#define NRDLR_GRAPH_X_SCALE    46' nrdlr/app.c
+          grep -Fq '#define NRDLR_GRAPH_Y_SCALE    21' nrdlr/app.c
+          grep -Fq '#define NRDLR_GRAPH_Z_SCALE    57' nrdlr/app.c
           grep -Fq 'nr_visual_phase' nrdlr/app.c
           grep -Fq 'NRDLR_LIME_COLOR' nrdlr/app.c
           grep -Fq 'NRDLR_OLIVE_COLOR' nrdlr/app.c

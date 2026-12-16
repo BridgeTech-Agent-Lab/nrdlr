@@ -34,6 +34,13 @@ enum { NRDLR_MIDI_CHANNEL_MIN = 1u, NRDLR_MIDI_CHANNEL_MAX = 16u };
 #define NRDLR_ORANGE_COLOR     RGB(255, 129, 91)
 #define NRDLR_LABEL_COLOR      RGB(142, 145, 139)
 
+/* The display graph is centered at (120, 142). These projection scales are
+ * 10% larger than the original 42/19/52 geometry while staying inside the
+ * 240-pixel product frame. */
+#define NRDLR_GRAPH_X_SCALE    46
+#define NRDLR_GRAPH_Y_SCALE    21
+#define NRDLR_GRAPH_Z_SCALE    57
+
 typedef struct {
     uint32_t phase[NRDLR_PART_LIMIT];
     /* One full traversal is 2^32 units. The fractional accumulator keeps
@@ -988,12 +995,13 @@ static int32_t nr_graph_surface(int32_t x, int32_t y)
 
 static int32_t nr_project_x(int32_t x, int32_t y)
 {
-    return 120 + ((x - y) * 42) / 65536;
+    return 120 + ((x - y) * NRDLR_GRAPH_X_SCALE) / 65536;
 }
 
 static int32_t nr_project_y(int32_t x, int32_t y, int32_t z)
 {
-    return 142 + ((x + y) * 19) / 65536 - (z * 52) / 32768;
+    return 142 + ((x + y) * NRDLR_GRAPH_Y_SCALE) / 65536
+           - (z * NRDLR_GRAPH_Z_SCALE) / 32768;
 }
 
 static void draw_nr_field_graph(void)
@@ -1016,7 +1024,8 @@ static void draw_nr_field_graph(void)
     draw_nr_segment(nr_project_x(0, -one), nr_project_y(0, -one, 0),
                     nr_project_x(0, one), nr_project_y(0, one, 0),
                     NRDLR_AXIS_COLOR);
-    draw_nr_segment(120, 142, 120, 142 - 2 * 52, NRDLR_LIME_COLOR);
+    draw_nr_segment(120, 142, 120, 142 - 2 * NRDLR_GRAPH_Z_SCALE,
+                    NRDLR_LIME_COLOR);
 
     for (uint32_t row = 0; row <= 8u; ++row) {
         int32_t y = (int32_t)row * one / 4 - one;
