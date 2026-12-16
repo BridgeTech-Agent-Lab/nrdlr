@@ -1013,7 +1013,7 @@ static void draw_midi_page(void)
     }
     cv_text(28, 184, &FONT_XS, "K1 MIDI CHANNEL 1-16", NRDLR_LABEL_COLOR);
     cv_text(28, 202, &FONT_XS, "CC ROUTING RESERVED", NRDLR_LABEL_COLOR);
-    cv_text(184, 218, &FONT_XS, "PLAY EXIT", NRDLR_LABEL_COLOR);
+    cv_text(172, 194, &FONT_XS, "PLAY EXIT", NRDLR_LABEL_COLOR);
     cv_blit(0, 0);
 }
 
