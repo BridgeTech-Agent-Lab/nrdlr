@@ -1198,11 +1198,13 @@ static void draw_ui(void)
 
 void app_ui_init(void)
 {
+    touch_on(1);
     lcd_fill(0, 0, 240, 240, C_BLACK);
 }
 
 void app_frame(void)
 {
+    touch_poll();
     drain_touch();
     drain_buttons();
     drain_encoders();
