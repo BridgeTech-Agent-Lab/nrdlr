@@ -17,6 +17,12 @@ expect play_led_red 1
 expect fx_selected 0
 expect fx_param0 12
 expect fx_param1 0
+tap OCT+
+wait 30
+expect parts 5
+tap OCT-
+wait 30
+expect parts 4
 turn K1 -2
 turn K2 4
 wait 30
@@ -44,6 +50,12 @@ tap GLO
 wait 30
 expect midi_page 1
 expect midi_channel 1
+tap OCT+
+wait 30
+expect parts 5
+tap OCT-
+wait 30
+expect parts 4
 turn K1 3
 wait 30
 expect midi_channel 4

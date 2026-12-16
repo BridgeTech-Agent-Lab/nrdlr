@@ -493,6 +493,14 @@ static void drain_midi(void)
     }
 }
 
+static void adjust_parts(uint32_t pressed)
+{
+    if (pressed & (1u << B_OCTDN) && voice.parts > 1u)
+        --voice.parts;
+    if (pressed & (1u << B_OCTUP) && voice.parts < NRDLR_PART_LIMIT)
+        ++voice.parts;
+}
+
 static void drain_buttons(void)
 {
     FmGestureEvents events = fm_gesture_update(
@@ -508,6 +516,7 @@ static void drain_buttons(void)
     if (voice.midi_page) {
         if (events.short_press & (1u << B_PLAY))
             voice.midi_page = 0u;
+        adjust_parts(events.pressed);
         return;
     }
     if (voice.fx.active) {
@@ -515,6 +524,7 @@ static void drain_buttons(void)
             fm_fx_shell_exit(&voice.fx);
         if (events.pressed & (1u << B_SEL))
             fm_fx_shell_cycle(&voice.fx);
+        adjust_parts(events.pressed);
         return;
     }
     if (events.pressed & (1u << B_GLO)) {
@@ -535,10 +545,7 @@ static void drain_buttons(void)
         voice.credits_page = 1u;
         return;
     }
-    if (events.pressed & (1u << B_OCTDN) && voice.parts > 1u)
-        --voice.parts;
-    if (events.pressed & (1u << B_OCTUP) && voice.parts < NRDLR_PART_LIMIT)
-        ++voice.parts;
+    adjust_parts(events.pressed);
 }
 
 static void drain_encoders(void)
