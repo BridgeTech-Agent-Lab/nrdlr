@@ -80,12 +80,12 @@ static NrdlrVoice voice;
 
 static const FmControlDescriptor nrdlr_controls[NRDLR_CONTROL_COUNT] = {
     {0, "SELECT", "field", 0, 7, 0, FM_CONTROL_EDITABLE},
-    {1, "ALGO", "trig", 0, 3, 0, FM_CONTROL_EDITABLE},
+    {1, "ALGO", "trig", 0, 3, 2, FM_CONTROL_EDITABLE},
     {2, "PRESET", "shape", -64, 63, 0, FM_CONTROL_EDITABLE | FM_CONTROL_SIGNED},
-    {3, "K1", "spread", 0, 127, 44, FM_CONTROL_EDITABLE},
-    {4, "K2", "motion", 0, 127, 70, FM_CONTROL_EDITABLE},
-    {5, "K3", "root", 0, 127, 66, FM_CONTROL_EDITABLE},
-    {6, "K4", "variation", 0, 127, 0, FM_CONTROL_EDITABLE},
+    {3, "K1", "spread", 0, 127, 18, FM_CONTROL_EDITABLE},
+    {4, "K2", "motion", 0, 127, 8, FM_CONTROL_EDITABLE},
+    {5, "K3", "root", 0, 127, 68, FM_CONTROL_EDITABLE},
+    {6, "K4", "variation", 0, 127, 30, FM_CONTROL_EDITABLE},
 };
 
 static const FmControlDescriptor nrdlr_midi_channel_control = {
