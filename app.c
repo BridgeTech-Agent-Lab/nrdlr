@@ -2,6 +2,7 @@
 #include "app.h"
 
 #include <stddef.h>
+#include "build_id.h"
 #include "framework/control.h"
 #include "framework/display.h"
 #include "framework/encoder.h"
@@ -9,6 +10,7 @@
 #include "framework/gesture.h"
 #include "framework/led.h"
 #include "framework/midi.h"
+#include "identity.h"
 #include "touch.h"
 #include "ui/nrdlr_nerd_face_assets.h"
 #include "ui/nrdlr_splash_assets.h"
@@ -56,6 +58,9 @@ typedef struct {
     uint8_t credits_page;
     uint8_t midi_page;
     uint8_t midi_channel;
+    uint8_t developer_ui;
+    uint8_t developer_page;
+    uint8_t boot_sampled;
     uint8_t cc_seen;
     uint8_t cc_number;
     uint8_t cc_value;
@@ -555,6 +560,8 @@ static void drain_buttons(void)
 
     if (events.long_press & (1u << B_PLAY))
         nrldlr_panic();
+    if (voice.developer_ui && (events.pressed & (1u << B_SEL)))
+        voice.developer_page ^= 1u;
     if (voice.credits_page) {
         if (events.short_press & (1u << B_PLAY))
             voice.credits_page = 0u;
@@ -574,11 +581,11 @@ static void drain_buttons(void)
         adjust_parts(events.pressed);
         return;
     }
-    if (events.pressed & (1u << B_GLO)) {
+    if (!voice.developer_ui && (events.pressed & (1u << B_GLO))) {
         voice.midi_page = 1u;
         return;
     }
-    if (events.pressed & (1u << B_FX)) {
+    if (!voice.developer_ui && (events.pressed & (1u << B_FX))) {
         fm_fx_shell_enter(&voice.fx);
         return;
     }
@@ -588,7 +595,7 @@ static void drain_buttons(void)
         voice.held = !voice.held;
     if (events.short_press & (1u << B_HOME))
         reset_parameters();
-    if (events.long_press & (1u << B_EDIT)) {
+    if (!voice.developer_ui && (events.long_press & (1u << B_EDIT))) {
         voice.credits_page = 1u;
         return;
     }
@@ -641,6 +648,10 @@ static void update_lights(void)
         bright_buttons |= 1u << B_GLO;
     if (voice.credits_page)
         bright_buttons |= 1u << B_EDIT;
+    if (voice.developer_ui) {
+        bright_buttons |= 1u << B_EDIT;
+        bright_buttons |= 1u << B_SEL;
+    }
 
     /* The regular PLAY bit is red; the extra bit selects PLAY's green LED.
      * Keep exactly one state bright so the transport status is unambiguous. */
@@ -1093,6 +1104,85 @@ static void draw_credits_page(void)
     cv_blit(0, 0);
 }
 
+static void draw_developer_page(void)
+{
+    char value[16];
+
+    cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, C_BLACK);
+    cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
+    cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
+    cv_text(18, 20, &FONT_B, "NRDLR DEV", NRDLR_LIME_COLOR);
+    cv_text(132, 20, &FONT_XS, NRDLR_BUILD_LABEL, NRDLR_LABEL_COLOR);
+    cv_text(18, 38, &FONT_XS, "ID", NRDLR_LABEL_COLOR);
+    cv_text(38, 38, &FONT_XS, NRDLR_PACKAGE_ID, NRDLR_LIME_COLOR);
+    cv_text(18, 56, &FONT_XS, voice.developer_page ?
+            "PAGE 2/2  SEL NEXT" : "PAGE 1/2  SEL NEXT", NRDLR_LABEL_COLOR);
+
+    if (!voice.developer_page) {
+        cv_text(18, 82, &FONT_XS, "RUN", NRDLR_LABEL_COLOR);
+        cv_text(52, 82, &FONT_B, voice.running ? "ON" : "OFF",
+                voice.running ? NRDLR_LIME_COLOR : NRDLR_LABEL_COLOR);
+        cv_text(94, 82, &FONT_XS, "GATE", NRDLR_LABEL_COLOR);
+        cv_text(132, 82, &FONT_B, gate_open() ? "OPEN" : "MUTE",
+                gate_open() ? NRDLR_LIME_COLOR : NRDLR_ORANGE_COLOR);
+        cv_text(18, 108, &FONT_XS, "FIELD", NRDLR_LABEL_COLOR);
+        cv_text(70, 108, &FONT_B, field_names[voice.field], NRDLR_LIME_COLOR);
+        int_text(voice.field, value);
+        cv_text(186, 108, &FONT_XS, value, NRDLR_LABEL_COLOR);
+        cv_text(18, 130, &FONT_XS, "ROOT HZ", NRDLR_LABEL_COLOR);
+        int_text(voice.root, value);
+        cv_text(82, 130, &FONT_B, value, NRDLR_LIME_COLOR);
+        cv_text(18, 152, &FONT_XS, "SHAPE", NRDLR_LABEL_COLOR);
+        int_text(voice.shape, value);
+        cv_text(82, 152, &FONT_B, value, NRDLR_LIME_COLOR);
+        cv_text(18, 174, &FONT_XS, "TRIG", NRDLR_LABEL_COLOR);
+        cv_text(70, 174, &FONT_B, trig_names[voice.trig], NRDLR_LIME_COLOR);
+        int_text(voice.trig_mix >> 9, value);
+        cv_text(150, 174, &FONT_XS, value, NRDLR_LABEL_COLOR);
+        cv_text(18, 196, &FONT_XS, "MOTION", NRDLR_LABEL_COLOR);
+        int_text(voice.encoder_values[4], value);
+        cv_text(82, 196, &FONT_B, value, NRDLR_LIME_COLOR);
+        cv_text(18, 218, &FONT_XS, "SPREAD", NRDLR_LABEL_COLOR);
+        int_text(voice.encoder_values[3], value);
+        cv_text(82, 218, &FONT_B, value, NRDLR_LIME_COLOR);
+        cv_text(150, 218, &FONT_XS, "PARTS", NRDLR_LABEL_COLOR);
+        int_text(voice.parts, value);
+        cv_text(190, 218, &FONT_B, value, NRDLR_LIME_COLOR);
+    } else {
+        cv_text(18, 82, &FONT_XS, "MIDI CH", NRDLR_LABEL_COLOR);
+        int_text(voice.midi_channel, value);
+        cv_text(82, 82, &FONT_B, value, NRDLR_LIME_COLOR);
+        cv_text(18, 104, &FONT_XS, "CC", NRDLR_LABEL_COLOR);
+        if (voice.cc_seen) {
+            int_text(voice.cc_number, value);
+            cv_text(54, 104, &FONT_B, value, NRDLR_LIME_COLOR);
+            cv_text(96, 104, &FONT_XS, "VALUE", NRDLR_LABEL_COLOR);
+            int_text(voice.cc_value, value);
+            cv_text(142, 104, &FONT_B, value, NRDLR_LIME_COLOR);
+        } else {
+            cv_text(54, 104, &FONT_B, "--", NRDLR_LABEL_COLOR);
+        }
+        cv_text(18, 130, &FONT_XS, "GATE SOURCES", NRDLR_LABEL_COLOR);
+        cv_text(118, 130, &FONT_B, gate_source_active() ? "ACTIVE" : "NONE",
+                gate_source_active() ? NRDLR_ORANGE_COLOR : NRDLR_LABEL_COLOR);
+        cv_text(18, 154, &FONT_XS, "FX", NRDLR_LABEL_COLOR);
+        {
+            const FmFxDescriptor *effect = fm_fx_shell_selected(&voice.fx);
+            cv_text(54, 154, &FONT_B, effect ? effect->name : "NONE",
+                    NRDLR_LIME_COLOR);
+        }
+        for (uint32_t parameter = 0; parameter < FM_FX_PARAMETER_COUNT;
+             ++parameter) {
+            int32_t x = 18 + (int32_t)(parameter % 2u) * 108;
+            int32_t y = 180 + (int32_t)(parameter / 2u) * 20;
+            int_text(fm_fx_shell_value(&voice.fx, parameter), value);
+            cv_text(x, y, &FONT_XS, value, NRDLR_LIME_COLOR);
+            cv_text(x + 38, y, &FONT_XS, "FX", NRDLR_LABEL_COLOR);
+        }
+    }
+    cv_blit(0, 0);
+}
+
 static void draw_ui(void)
 {
     char value[16];
@@ -1107,6 +1197,9 @@ static void draw_ui(void)
     signature = fm_display_signature_mix(signature, voice.running);
     signature = fm_display_signature_mix(signature, voice.credits_page);
     signature = fm_display_signature_mix(signature, voice.midi_page);
+    signature = fm_display_signature_mix(signature, voice.developer_ui);
+    signature = fm_display_signature_mix(signature, voice.developer_page);
+    signature = fm_display_signature_mix(signature, gate_source_active());
     signature = fm_display_signature_mix(signature, voice.midi_channel);
     signature = fm_display_signature_mix(signature, voice.cc_seen);
     signature = fm_display_signature_mix(signature, voice.cc_number);
@@ -1125,6 +1218,10 @@ static void draw_ui(void)
         return;
 
     cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, NRDLR_BACKGROUND_COLOR);
+    if (voice.developer_ui) {
+        draw_developer_page();
+        return;
+    }
     if (voice.credits_page) {
         draw_credits_page();
         return;
@@ -1211,6 +1308,10 @@ void app_ui_init(void)
 
 void app_frame(void)
 {
+    if (!voice.boot_sampled) {
+        voice.developer_ui = (plat_buttons() & (1u << B_EDIT)) ? 1u : 0u;
+        voice.boot_sampled = 1u;
+    }
     touch_poll();
     drain_touch();
     drain_buttons();
@@ -1245,6 +1346,8 @@ int app_expect(const char *what, int *got)
     else if (same_text(what, "parts")) *got = voice.parts;
     else if (same_text(what, "audio_active")) *got = gate_open();
     else if (same_text(what, "gate_sources")) *got = gate_source_active();
+    else if (same_text(what, "dev_ui")) *got = voice.developer_ui;
+    else if (same_text(what, "dev_page")) *got = voice.developer_page;
     else if (same_text(what, "gate_muted"))
         *got = voice.running && gate_source_active();
     else if (same_text(what, "gate_open"))
@@ -1256,6 +1359,10 @@ int app_expect(const char *what, int *got)
     else if (same_text(what, "cc_number")) *got = voice.cc_number;
     else if (same_text(what, "cc_value")) *got = voice.cc_value;
     else if (same_text(what, "led_keys")) *got = (int)voice.leds.bright_keys;
+    else if (same_text(what, "edit_led"))
+        *got = (voice.leds.bright_buttons & (1u << B_EDIT)) != 0u;
+    else if (same_text(what, "sel_led"))
+        *got = (voice.leds.bright_buttons & (1u << B_SEL)) != 0u;
     else if (same_text(what, "play_led_green"))
         *got = (voice.leds.bright_buttons & LED_PLAY_GREEN) != 0u;
     else if (same_text(what, "play_led_red"))
