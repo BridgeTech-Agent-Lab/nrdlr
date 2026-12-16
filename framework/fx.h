@@ -24,6 +24,7 @@ typedef struct {
 typedef struct {
     const FmFxDescriptor *descriptor;
     int32_t values[FM_FX_PARAMETER_COUNT];
+    uint8_t enabled;
 } FmFxInstance;
 
 typedef struct {
@@ -55,6 +56,7 @@ static inline int fm_fx_shell_register(FmFxShell *shell,
 
     instance = &shell->effects[shell->effect_count++];
     instance->descriptor = descriptor;
+    instance->enabled = 0u;
     for (uint32_t parameter = 0; parameter < FM_FX_PARAMETER_COUNT;
          ++parameter) {
         instance->values[parameter] = parameter < descriptor->parameter_count
@@ -103,6 +105,20 @@ static inline int32_t fm_fx_shell_value(const FmFxShell *shell,
     if (!shell || !shell->effect_count || parameter >= FM_FX_PARAMETER_COUNT)
         return 0;
     return shell->effects[shell->selected].values[parameter];
+}
+
+static inline int fm_fx_shell_enabled(const FmFxShell *shell)
+{
+    if (!shell || !shell->effect_count || shell->selected >= shell->effect_count)
+        return 0;
+    return shell->effects[shell->selected].enabled != 0u;
+}
+
+static inline void fm_fx_shell_set_enabled(FmFxShell *shell, int enabled)
+{
+    if (!shell || !shell->effect_count || shell->selected >= shell->effect_count)
+        return;
+    shell->effects[shell->selected].enabled = enabled ? 1u : 0u;
 }
 
 /* Adjust one of the four routed K-encoder parameters. Returns nonzero when

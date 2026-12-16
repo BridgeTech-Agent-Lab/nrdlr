@@ -253,6 +253,10 @@ jobs:
           grep -Fq 'fm_fx_shell_register' nrdlr/app.c
           grep -Fq 'fm_fx_shell_cycle' nrdlr/app.c
           grep -Fq 'fm_fx_shell_adjust' nrdlr/app.c
+          grep -Fq 'fm_fx_shell_enabled' nrdlr/app.c
+          grep -Fq 'fm_fx_shell_set_enabled' nrdlr/app.c
+          grep -Fq 'fm_fx_shell_enabled' nrdlr/framework/fx.h
+          grep -Fq 'fm_fx_shell_set_enabled' nrdlr/framework/fx.h
           grep -Fq 'bitcrusher_quantize' nrdlr/app.c
           grep -Fq 'bitcrusher_process' nrdlr/app.c
           grep -Fq 'BIT CRUSH' nrdlr/app.c
@@ -297,6 +301,8 @@ jobs:
           grep -Fq 'expect midi_page 1' nrdlr/tests/basic.txt
           grep -Fq 'expect cc_seen 1' nrdlr/tests/basic.txt
           grep -Fq 'expect fx_param0 10' nrdlr/tests/basic.txt
+          grep -Fq 'expect fx_enabled 0' nrdlr/tests/basic.txt
+          grep -Fq 'expect fx_enabled 1' nrdlr/tests/basic.txt
           test -s nrdlr/framework/fx.h
           grep -Fq 'fm_gesture_update' nrdlr/app.c
           grep -Fq 'plat_lights(bright_buttons, midi_keys' nrdlr/app.c

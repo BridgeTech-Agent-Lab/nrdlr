@@ -48,6 +48,7 @@ first hardware listening pass:
 | SAVE | Hold / release parameter updates |
 | HOME | Reset defaults |
 | FX | Open / close FX page |
+| SELECT while in FX page | Enable / disable selected effect |
 | SEL while in FX page | Cycle registered effects |
 | long PLAY/STOP | Panic |
 

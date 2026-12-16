@@ -21,6 +21,7 @@ int main(void)
     CHECK(fm_fx_shell_register(&shell, &descriptor));
     CHECK(shell.effect_count == 1u);
     CHECK(!fm_fx_shell_is_active(&shell));
+    CHECK(!fm_fx_shell_enabled(&shell));
     CHECK(fm_fx_shell_value(&shell, 0u) == 25);
     CHECK(fm_fx_shell_value(&shell, 3u) == 0);
     fm_fx_shell_enter(&shell);
@@ -32,6 +33,10 @@ int main(void)
     CHECK(fm_fx_shell_adjust(&shell, 3u, -2));
     CHECK(fm_fx_shell_value(&shell, 3u) == -2);
     CHECK(!fm_fx_shell_adjust(&shell, 3u, -1));
+    fm_fx_shell_set_enabled(&shell, 1);
+    CHECK(fm_fx_shell_enabled(&shell));
+    fm_fx_shell_set_enabled(&shell, 0);
+    CHECK(!fm_fx_shell_enabled(&shell));
     fm_fx_shell_exit(&shell);
     CHECK(!fm_fx_shell_is_active(&shell));
     return 0;

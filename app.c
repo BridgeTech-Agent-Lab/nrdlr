@@ -399,6 +399,9 @@ static int32_t bitcrusher_process(int32_t sample)
     int32_t dry = sample;
     int32_t wet;
 
+    if (!fm_fx_shell_enabled(&voice.fx))
+        return sample;
+
     if (!voice.crusher_hold_count || voice.crusher_hold_count >= hold) {
         voice.crusher_sample = bitcrusher_quantize(sample, bits);
         voice.crusher_hold_count = 1u;
@@ -621,13 +624,21 @@ static void drain_encoders(void)
             (int32_t)voice.midi_channel + delta);
         return;
     }
+    if (voice.fx.active) {
+        int32_t select_delta = fm_encoder_accelerated_delta(
+            &voice.acceleration[EN_SELECT], plat_enc(EN_SELECT));
+        if (select_delta)
+            fm_fx_shell_set_enabled(&voice.fx, select_delta > 0);
+        for (uint32_t role = EN_K1; role <= EN_K4; ++role) {
+            int32_t delta = fm_encoder_accelerated_delta(
+                &voice.acceleration[role], plat_enc((int)role));
+            fm_fx_shell_adjust(&voice.fx, role - EN_K1, delta);
+        }
+        return;
+    }
     for (uint32_t role = 0; role < NRDLR_CONTROL_COUNT; ++role) {
         int32_t delta = fm_encoder_accelerated_delta(
             &voice.acceleration[role], plat_enc((int)role));
-        if (voice.fx.active && role >= EN_K1 && role <= EN_K4) {
-            fm_fx_shell_adjust(&voice.fx, role - EN_K1, delta);
-            continue;
-        }
         if (voice.held)
             continue;
         voice.encoder_values[role] = fm_control_clamp(
@@ -1216,6 +1227,8 @@ static void draw_ui(void)
     signature = fm_display_signature_mix(signature, voice.cc_value);
     signature = fm_display_signature_mix(signature, voice.fx.active);
     signature = fm_display_signature_mix(signature, voice.fx.selected);
+    signature = fm_display_signature_mix(signature,
+                                         fm_fx_shell_enabled(&voice.fx));
     for (uint32_t parameter = 0; parameter < FM_FX_PARAMETER_COUNT;
          ++parameter)
         signature = fm_display_signature_mix(
@@ -1249,7 +1262,12 @@ static void draw_ui(void)
         cv_text(184, 28, &FONT_XS, "PLAY EXIT", NRDLR_LABEL_COLOR);
         if (effect)
             cv_text(28, 55, &FONT_M, effect->name, NRDLR_LIME_COLOR);
-        cv_text(28, 78, &FONT_XS, "SEL CYCLES EFFECT", NRDLR_LABEL_COLOR);
+        cv_text(28, 78, &FONT_XS,
+                fm_fx_shell_enabled(&voice.fx) ? "ON" : "OFF",
+                fm_fx_shell_enabled(&voice.fx) ? NRDLR_LIME_COLOR
+                                                : NRDLR_LABEL_COLOR);
+        cv_text(68, 78, &FONT_XS, "SELECT ON/OFF  SEL CYCLES",
+                NRDLR_LABEL_COLOR);
         for (uint32_t parameter = 0; parameter < FM_FX_PARAMETER_COUNT;
              ++parameter) {
             int32_t x = parameter_x[parameter];
@@ -1380,6 +1398,8 @@ int app_expect(const char *what, int *got)
     else if (same_text(what, "fx_page")) *got = voice.fx.active;
     else if (same_text(what, "fx_selected"))
         *got = voice.fx.active ? (int)voice.fx.selected : -1;
+    else if (same_text(what, "fx_enabled"))
+        *got = fm_fx_shell_enabled(&voice.fx);
     else if (what[0] == 'f' && what[1] == 'x' && what[2] == '_'
              && what[3] == 'p' && what[4] == 'a' && what[5] == 'r'
              && what[6] == 'a' && what[7] == 'm' && what[8] >= '0'

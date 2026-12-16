@@ -19,6 +19,7 @@ wait 30
 expect fx_page 1
 expect play_led_red 1
 expect fx_selected 0
+expect fx_enabled 0
 expect fx_param0 12
 expect fx_param1 0
 tap OCT+
@@ -32,6 +33,15 @@ turn K2 4
 wait 30
 expect fx_param0 10
 expect fx_param1 4
+turn SELECT 1
+wait 30
+expect fx_enabled 1
+turn SELECT -1
+wait 30
+expect fx_enabled 0
+turn SELECT 1
+wait 30
+expect fx_enabled 1
 tap SEL
 wait 30
 expect fx_selected 0
