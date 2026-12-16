@@ -9,6 +9,7 @@
 #include "framework/gesture.h"
 #include "framework/led.h"
 #include "framework/midi.h"
+#include "ui/nrdlr_nerd_face_assets.h"
 #include "ui/nrdlr_splash_assets.h"
 
 enum {
@@ -780,6 +781,34 @@ static void draw_nrdlr_splash(void)
     cv_blit(0, 0);
 }
 
+static void draw_nrdlr_nerd_face(int32_t left, int32_t top)
+{
+    for (uint32_t y = 0; y < nrdlr_nerd_face_height; ++y) {
+        uint32_t x = 0;
+        while (x < nrdlr_nerd_face_width) {
+            uint32_t offset = y * nrdlr_nerd_face_width + x;
+            uint32_t color_index = (nrdlr_nerd_face_data[offset >> 1]
+                >> ((offset & 1u) * 4u)) & 0x0Fu;
+            if (!color_index) {
+                ++x;
+                continue;
+            }
+            uint32_t start = x++;
+            while (x < nrdlr_nerd_face_width) {
+                offset = y * nrdlr_nerd_face_width + x;
+                uint32_t next = (nrdlr_nerd_face_data[offset >> 1]
+                    >> ((offset & 1u) * 4u)) & 0x0Fu;
+                if (next != color_index)
+                    break;
+                ++x;
+            }
+            cv_rect(left + (int32_t)start, top + (int32_t)y,
+                    (int32_t)(x - start), 1,
+                    nrdlr_nerd_face_colors[color_index]);
+        }
+    }
+}
+
 void app_splash(void)
 {
     draw_nrdlr_splash();
@@ -994,14 +1023,14 @@ static void draw_credits_page(void)
     cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
     cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
     cv_text(28, 28, &FONT_B, "NRDLR", NRDLR_LIME_COLOR);
-    cv_text(184, 28, &FONT_XS, "VERSION 1.0", NRDLR_LABEL_COLOR);
+    cv_text(202, 28, &FONT_XS, "VERSION 1.0", NRDLR_LABEL_COLOR);
+    draw_nrdlr_nerd_face(168, 52);
     cv_text(28, 66, &FONT_XS, "MADE BY", NRDLR_LABEL_COLOR);
     cv_text(28, 86, &FONT_B, "HAZE ANDERSON", NRDLR_LIME_COLOR);
     cv_text(28, 122, &FONT_XS, "BUILT ON", NRDLR_LABEL_COLOR);
     cv_text(28, 142, &FONT_B, "FM1-BASE", NRDLR_LIME_COLOR);
     cv_text(28, 174, &FONT_XS, "CHARLES VESTAL / MPL-2.0", NRDLR_LABEL_COLOR);
     cv_text(28, 202, &FONT_XS, "INDEPENDENT PROJECT", NRDLR_LABEL_COLOR);
-    cv_text(184, 218, &FONT_XS, "PLAY EXIT", NRDLR_LABEL_COLOR);
     cv_blit(0, 0);
 }
 

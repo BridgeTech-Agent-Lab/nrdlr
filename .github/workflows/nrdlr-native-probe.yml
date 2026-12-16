@@ -11,6 +11,7 @@ on:
       - "basic.txt"
       - "ui/**"
       - "docs/ui/nrdlr/**"
+      - "tools/generate_nrdlr_nerd_face_asset.py"
       - "tools/generate_nrdlr_splash_assets.py"
       - "framework/**"
       - ".github/workflows/nrdlr-native-probe.yml"
@@ -65,6 +66,8 @@ jobs:
           set -euo pipefail
           fm1-base/.venv/bin/python project/tools/generate_nrdlr_splash_assets.py
           git -C project diff --exit-code -- ui/nrdlr_splash_assets.h
+          fm1-base/.venv/bin/python project/tools/generate_nrdlr_nerd_face_asset.py
+          git -C project diff --exit-code -- ui/nrdlr_nerd_face_assets.h
 
       - name: Test shared Foundation helpers
         run: |
@@ -93,6 +96,7 @@ jobs:
           cp project/basic.txt fm1-base/nrdlr/tests/basic.txt
           mkdir -p fm1-base/nrdlr/framework
           mkdir -p fm1-base/nrdlr/ui
+          cp project/ui/nrdlr_nerd_face_assets.h fm1-base/nrdlr/ui/nrdlr_nerd_face_assets.h
           cp project/ui/nrdlr_splash_assets.h fm1-base/nrdlr/ui/nrdlr_splash_assets.h
           cp project/framework/control.h fm1-base/nrdlr/framework/control.h
           cp project/framework/display.h fm1-base/nrdlr/framework/display.h
@@ -189,7 +193,9 @@ jobs:
           grep -Fq '{5, "K3", "root"' nrdlr/app.c
           grep -Fq 'cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, NRDLR_BACKGROUND_COLOR)' nrdlr/app.c
           grep -Fq '#include "ui/nrdlr_splash_assets.h"' nrdlr/app.c
+          grep -Fq '#include "ui/nrdlr_nerd_face_assets.h"' nrdlr/app.c
           grep -Fq 'draw_nrdlr_splash' nrdlr/app.c
+          grep -Fq 'draw_nrdlr_nerd_face' nrdlr/app.c
           grep -Fq 'void app_splash(void)' nrdlr/app.c
           grep -Fq 'fm1_delay_ms(3000u)' nrdlr/app.c
           grep -Fq '#define APP_SPLASH' nrdlr/app.h
