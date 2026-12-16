@@ -8,11 +8,12 @@ expect trig 0
 expect led_keys 1
 expect play_led_green 1
 
-# The reusable FX shell is intentionally minimal: FX opens/closes it, SEL
-# cycles the registered effect, and K1-K4 route to Bit Crusher parameters.
+# The reusable FX shell is intentionally minimal: FX opens it, PLAY exits,
+# SEL cycles the registered effect, and K1-K4 route to Bit Crusher parameters.
 tap FX
 wait 30
 expect fx_page 1
+expect play_led_red 1
 expect fx_selected 0
 expect fx_param0 12
 expect fx_param1 0
@@ -24,9 +25,36 @@ expect fx_param1 4
 tap SEL
 wait 30
 expect fx_selected 0
-tap FX
+tap PLAY
 wait 30
 expect fx_page 0
+
+# Foundation page contracts: EDIT opens Credits, GLO opens MIDI, and PLAY
+# exits both pages. MIDI CC values are monitored for future parameter routing.
+press EDIT
+wait 1600
+expect credits_page 1
+tap EDIT
+wait 30
+expect credits_page 1
+tap PLAY
+wait 30
+expect credits_page 0
+tap GLO
+wait 30
+expect midi_page 1
+expect midi_channel 1
+turn K1 3
+wait 30
+expect midi_channel 4
+midi B0 10 64
+wait 30
+expect cc_seen 1
+expect cc_number 16
+expect cc_value 100
+tap PLAY
+wait 30
+expect midi_page 0
 
 # The keybed is deliberately not a pitch source for the drone.
 key 0 down 100 0

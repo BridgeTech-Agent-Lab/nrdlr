@@ -17,6 +17,7 @@ enum {
     NRDLR_PLAY_HOLD_FRAMES = 90u,
     NRDLR_CONTROL_COUNT = 7u,
 };
+enum { NRDLR_MIDI_CHANNEL_MIN = 1u, NRDLR_MIDI_CHANNEL_MAX = 16u };
 
 /* The browser reference uses a dark green-gray instrument palette. Native
  * primitives are opaque, so these are solid approximations of its grid,
@@ -50,6 +51,12 @@ typedef struct {
     uint8_t parts;
     uint8_t running;
     uint8_t held;
+    uint8_t credits_page;
+    uint8_t midi_page;
+    uint8_t midi_channel;
+    uint8_t cc_seen;
+    uint8_t cc_number;
+    uint8_t cc_value;
     FmGestureRouter gestures;
     FmEncoderAcceleration acceleration[NRDLR_CONTROL_COUNT];
     int32_t encoder_values[NRDLR_CONTROL_COUNT];
@@ -70,6 +77,11 @@ static const FmControlDescriptor nrdlr_controls[NRDLR_CONTROL_COUNT] = {
     {4, "K2", "motion", 0, 127, 70, FM_CONTROL_EDITABLE},
     {5, "K3", "root", 0, 127, 66, FM_CONTROL_EDITABLE},
     {6, "K4", "variation", 0, 127, 0, FM_CONTROL_EDITABLE},
+};
+
+static const FmControlDescriptor nrdlr_midi_channel_control = {
+    500u, "MIDI CH", "channel", NRDLR_MIDI_CHANNEL_MIN,
+    NRDLR_MIDI_CHANNEL_MAX, NRDLR_MIDI_CHANNEL_MIN, FM_CONTROL_EDITABLE
 };
 
 static const FmControlDescriptor bitcrusher_parameters[] = {
@@ -465,8 +477,18 @@ static void drain_midi(void)
     while (plat_midi_in(&packet, &port)) {
         FmMidiMessage message;
         (void)port;
-        if (fm_midi_decode_packet(packet, &message) && fm_midi_is_panic(&message))
+        if (!fm_midi_decode_packet(packet, &message))
+            continue;
+        if (fm_midi_is_panic(&message))
             nrldlr_panic();
+        if (!fm_midi_channel_allowed(message.channel,
+                                     (uint8_t)(voice.midi_channel - 1u), 0))
+            continue;
+        if (message.status == 0xB0u) {
+            voice.cc_seen = 1u;
+            voice.cc_number = message.data1;
+            voice.cc_value = message.data2;
+        }
     }
 }
 
@@ -477,11 +499,25 @@ static void drain_buttons(void)
 
     if (events.long_press & (1u << B_PLAY))
         nrldlr_panic();
+    if (voice.credits_page) {
+        if (events.short_press & (1u << B_PLAY))
+            voice.credits_page = 0u;
+        return;
+    }
+    if (voice.midi_page) {
+        if (events.short_press & (1u << B_PLAY))
+            voice.midi_page = 0u;
+        return;
+    }
     if (voice.fx.active) {
-        if (events.pressed & (1u << B_FX))
+        if (events.short_press & (1u << B_PLAY))
             fm_fx_shell_exit(&voice.fx);
         if (events.pressed & (1u << B_SEL))
             fm_fx_shell_cycle(&voice.fx);
+        return;
+    }
+    if (events.pressed & (1u << B_GLO)) {
+        voice.midi_page = 1u;
         return;
     }
     if (events.pressed & (1u << B_FX)) {
@@ -494,6 +530,10 @@ static void drain_buttons(void)
         voice.held = !voice.held;
     if (events.short_press & (1u << B_HOME))
         reset_parameters();
+    if (events.long_press & (1u << B_EDIT)) {
+        voice.credits_page = 1u;
+        return;
+    }
     if (events.pressed & (1u << B_OCTDN) && voice.parts > 1u)
         --voice.parts;
     if (events.pressed & (1u << B_OCTUP) && voice.parts < NRDLR_PART_LIMIT)
@@ -502,6 +542,16 @@ static void drain_buttons(void)
 
 static void drain_encoders(void)
 {
+    if (voice.credits_page)
+        return;
+    if (voice.midi_page) {
+        int32_t delta = fm_encoder_accelerated_delta(
+            &voice.acceleration[EN_K1], plat_enc(EN_K1));
+        voice.midi_channel = (uint8_t)fm_control_clamp(
+            &nrdlr_midi_channel_control,
+            (int32_t)voice.midi_channel + delta);
+        return;
+    }
     for (uint32_t role = 0; role < NRDLR_CONTROL_COUNT; ++role) {
         int32_t delta = fm_encoder_accelerated_delta(
             &voice.acceleration[role], plat_enc((int)role));
@@ -532,11 +582,16 @@ static void update_lights(void)
 
     if (voice.fx.active)
         bright_buttons |= 1u << B_FX;
+    if (voice.midi_page)
+        bright_buttons |= 1u << B_GLO;
+    if (voice.credits_page)
+        bright_buttons |= 1u << B_EDIT;
 
     /* The regular PLAY bit is red; the extra bit selects PLAY's green LED.
      * Keep exactly one state bright so the transport status is unambiguous. */
     bright_buttons &= ~play_button;
-    bright_buttons |= voice.running ? play_button : LED_PLAY_GREEN;
+    bright_buttons |= voice.fx.active || voice.midi_page || voice.credits_page
+        ? play_button : (voice.running ? play_button : LED_PLAY_GREEN);
 
     voice.leds.bright_buttons = bright_buttons;
     voice.leds.dim_buttons = all_buttons & ~(bright_buttons & all_buttons);
@@ -555,6 +610,7 @@ void app_init(void)
     for (size_t index = 0; index < sizeof voice; ++index)
         bytes[index] = 0;
     reset_parameters();
+    voice.midi_channel = NRDLR_MIDI_CHANNEL_MIN;
     fm_fx_shell_init(&voice.fx);
     for (uint32_t index = 0; index < sizeof nrdlr_fx_descriptors /
                                   sizeof nrdlr_fx_descriptors[0]; ++index)
@@ -901,6 +957,54 @@ static void draw_nr_field_graph(void)
     cv_text(126, 70, &FONT_XS, "Z", NRDLR_LIME_COLOR);
 }
 
+static void draw_midi_page(void)
+{
+    char value[16];
+
+    cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, C_BLACK);
+    cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
+    cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
+    cv_text(28, 28, &FONT_B, "MIDI IN", NRDLR_LIME_COLOR);
+    cv_text(184, 28, &FONT_XS, "GLO IN", NRDLR_LABEL_COLOR);
+    cv_text(28, 64, &FONT_XS, "CHANNEL", NRDLR_LABEL_COLOR);
+    int_text(voice.midi_channel, value);
+    cv_text(28, 84, &FONT_M, value, NRDLR_LIME_COLOR);
+    cv_text(68, 84, &FONT_XS, "1-16", NRDLR_LABEL_COLOR);
+    cv_text(28, 124, &FONT_XS, "CC MONITOR", NRDLR_LABEL_COLOR);
+    if (voice.cc_seen) {
+        cv_text(28, 144, &FONT_B, "CC", NRDLR_LIME_COLOR);
+        int_text(voice.cc_number, value);
+        cv_text(58, 144, &FONT_B, value, NRDLR_LIME_COLOR);
+        cv_text(100, 144, &FONT_XS, "VALUE", NRDLR_LABEL_COLOR);
+        int_text(voice.cc_value, value);
+        cv_text(142, 144, &FONT_B, value, NRDLR_LIME_COLOR);
+    } else {
+        cv_text(28, 144, &FONT_B, "--", NRDLR_LABEL_COLOR);
+        cv_text(58, 144, &FONT_XS, "NO CC RECEIVED", NRDLR_LABEL_COLOR);
+    }
+    cv_text(28, 184, &FONT_XS, "K1 MIDI CHANNEL 1-16", NRDLR_LABEL_COLOR);
+    cv_text(28, 202, &FONT_XS, "CC ROUTING RESERVED", NRDLR_LABEL_COLOR);
+    cv_text(184, 218, &FONT_XS, "PLAY EXIT", NRDLR_LABEL_COLOR);
+    cv_blit(0, 0);
+}
+
+static void draw_credits_page(void)
+{
+    cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, C_BLACK);
+    cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
+    cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
+    cv_text(28, 28, &FONT_B, "NRDLR", NRDLR_LIME_COLOR);
+    cv_text(184, 28, &FONT_XS, "VERSION 1.0", NRDLR_LABEL_COLOR);
+    cv_text(28, 66, &FONT_XS, "MADE BY", NRDLR_LABEL_COLOR);
+    cv_text(28, 86, &FONT_B, "HAZE ANDERSON", NRDLR_LIME_COLOR);
+    cv_text(28, 122, &FONT_XS, "BUILT ON", NRDLR_LABEL_COLOR);
+    cv_text(28, 142, &FONT_B, "FM1-BASE", NRDLR_LIME_COLOR);
+    cv_text(28, 174, &FONT_XS, "CHARLES VESTAL / MPL-2.0", NRDLR_LABEL_COLOR);
+    cv_text(28, 202, &FONT_XS, "INDEPENDENT PROJECT", NRDLR_LABEL_COLOR);
+    cv_text(184, 218, &FONT_XS, "PLAY EXIT", NRDLR_LABEL_COLOR);
+    cv_blit(0, 0);
+}
+
 static void draw_ui(void)
 {
     char value[16];
@@ -913,6 +1017,12 @@ static void draw_ui(void)
     signature = fm_display_signature_mix(signature,
                                          voice.elapsed_samples >> 10);
     signature = fm_display_signature_mix(signature, voice.running);
+    signature = fm_display_signature_mix(signature, voice.credits_page);
+    signature = fm_display_signature_mix(signature, voice.midi_page);
+    signature = fm_display_signature_mix(signature, voice.midi_channel);
+    signature = fm_display_signature_mix(signature, voice.cc_seen);
+    signature = fm_display_signature_mix(signature, voice.cc_number);
+    signature = fm_display_signature_mix(signature, voice.cc_value);
     signature = fm_display_signature_mix(signature, voice.fx.active);
     signature = fm_display_signature_mix(signature, voice.fx.selected);
     for (uint32_t parameter = 0; parameter < FM_FX_PARAMETER_COUNT;
@@ -927,13 +1037,21 @@ static void draw_ui(void)
         return;
 
     cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, NRDLR_BACKGROUND_COLOR);
+    if (voice.credits_page) {
+        draw_credits_page();
+        return;
+    }
+    if (voice.midi_page) {
+        draw_midi_page();
+        return;
+    }
     if (voice.fx.active) {
         const FmFxDescriptor *effect = fm_fx_shell_selected(&voice.fx);
         static const int32_t parameter_x[] = {8, 68, 128, 188};
         cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
         cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
         cv_text(28, 28, &FONT_B, "FX", NRDLR_LIME_COLOR);
-        cv_text(184, 28, &FONT_XS, "FX EXIT", NRDLR_LABEL_COLOR);
+        cv_text(184, 28, &FONT_XS, "PLAY EXIT", NRDLR_LABEL_COLOR);
         if (effect)
             cv_text(28, 55, &FONT_M, effect->name, NRDLR_LIME_COLOR);
         cv_text(28, 78, &FONT_XS, "SEL CYCLES EFFECT", NRDLR_LABEL_COLOR);
@@ -1035,6 +1153,12 @@ int app_expect(const char *what, int *got)
     else if (same_text(what, "spread")) *got = voice.spread;
     else if (same_text(what, "parts")) *got = voice.parts;
     else if (same_text(what, "audio_active")) *got = voice.running;
+    else if (same_text(what, "credits_page")) *got = voice.credits_page;
+    else if (same_text(what, "midi_page")) *got = voice.midi_page;
+    else if (same_text(what, "midi_channel")) *got = voice.midi_channel;
+    else if (same_text(what, "cc_seen")) *got = voice.cc_seen;
+    else if (same_text(what, "cc_number")) *got = voice.cc_number;
+    else if (same_text(what, "cc_value")) *got = voice.cc_value;
     else if (same_text(what, "led_keys")) *got = (int)voice.leds.bright_keys;
     else if (same_text(what, "play_led_green"))
         *got = (voice.leds.bright_buttons & LED_PLAY_GREEN) != 0u;

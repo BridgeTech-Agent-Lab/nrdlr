@@ -202,7 +202,19 @@ jobs:
           grep -Fq 'bitcrusher_quantize' nrdlr/app.c
           grep -Fq 'bitcrusher_process' nrdlr/app.c
           grep -Fq 'BIT CRUSH' nrdlr/app.c
+          grep -Fq 'draw_credits_page' nrdlr/app.c
+          grep -Fq 'draw_midi_page' nrdlr/app.c
+          grep -Fq 'MADE BY' nrdlr/app.c
+          grep -Fq 'voice.credits_page' nrdlr/app.c
+          grep -Fq 'voice.midi_page' nrdlr/app.c
+          grep -Fq 'fm_midi_channel_allowed' nrdlr/app.c
+          grep -Fq 'voice.cc_seen' nrdlr/app.c
+          grep -Fq 'PLAY EXIT' nrdlr/app.c
+          grep -Fq 'events.short_press & (1u << B_PLAY)' nrdlr/app.c
           grep -Fq 'expect fx_page 1' nrdlr/tests/basic.txt
+          grep -Fq 'expect credits_page 1' nrdlr/tests/basic.txt
+          grep -Fq 'expect midi_page 1' nrdlr/tests/basic.txt
+          grep -Fq 'expect cc_seen 1' nrdlr/tests/basic.txt
           grep -Fq 'expect fx_param0 10' nrdlr/tests/basic.txt
           test -s nrdlr/framework/fx.h
           grep -Fq 'fm_gesture_update' nrdlr/app.c
