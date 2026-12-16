@@ -183,7 +183,7 @@ turn K1 3
 turn K2 2
 turn K3 1
 turn K4 4
-turn ALGO 0
+turn ALGO 2
 turn PRESET 3
 tap OCT+
 wait 100
@@ -212,7 +212,7 @@ expect parts 4
 # Stress scene: highest field/root/shape/motion/spread/variation, tangent,
 # and all eight phase parts must remain bounded and render audio.
 turn SELECT 7
-turn ALGO 2
+turn ALGO 0
 turn PRESET 63
 turn K1 109
 turn K2 119
