@@ -47,7 +47,7 @@ expect midi_channel 1
 turn K1 3
 wait 30
 expect midi_channel 4
-midi B0 10 64
+midi B3 10 64
 wait 30
 expect cc_seen 1
 expect cc_number 16
