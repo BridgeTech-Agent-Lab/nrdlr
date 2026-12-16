@@ -15,7 +15,7 @@ HEIGHT = 64
 
 
 def background_mask(image):
-    """Mark only near-white pixels connected to the image border transparent."""
+    """Mark near-white or near-black border-connected background transparent."""
     pixels = image.load()
     transparent = set()
     pending = deque()
@@ -32,7 +32,9 @@ def background_mask(image):
         if (x, y) in transparent:
             continue
         red, green, blue = pixels[x, y]
-        if min(red, green, blue) < 245:
+        near_white = min(red, green, blue) >= 245
+        near_black = max(red, green, blue) <= 10
+        if not (near_white or near_black):
             continue
         transparent.add((x, y))
         for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):

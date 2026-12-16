@@ -196,6 +196,7 @@ jobs:
           grep -Fq '#include "ui/nrdlr_nerd_face_assets.h"' nrdlr/app.c
           grep -Fq 'draw_nrdlr_splash' nrdlr/app.c
           grep -Fq 'draw_nrdlr_nerd_face' nrdlr/app.c
+          grep -Fq 'draw_nrdlr_nerd_face(156, 88)' nrdlr/app.c
           grep -Fq 'void app_splash(void)' nrdlr/app.c
           grep -Fq 'fm1_delay_ms(3000u)' nrdlr/app.c
           grep -Fq '#define APP_SPLASH' nrdlr/app.h

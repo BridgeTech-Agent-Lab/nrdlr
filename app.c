@@ -1023,8 +1023,8 @@ static void draw_credits_page(void)
     cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
     cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
     cv_text(28, 28, &FONT_B, "NRDLR", NRDLR_LIME_COLOR);
-    cv_text(202, 28, &FONT_XS, "VERSION 1.0", NRDLR_LABEL_COLOR);
-    draw_nrdlr_nerd_face(168, 52);
+    cv_text(130, 28, &FONT_XS, "VERSION 1.0", NRDLR_LABEL_COLOR);
+    draw_nrdlr_nerd_face(156, 88);
     cv_text(28, 66, &FONT_XS, "MADE BY", NRDLR_LABEL_COLOR);
     cv_text(28, 86, &FONT_B, "HAZE ANDERSON", NRDLR_LIME_COLOR);
     cv_text(28, 122, &FONT_XS, "BUILT ON", NRDLR_LABEL_COLOR);
