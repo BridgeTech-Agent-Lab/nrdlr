@@ -74,10 +74,21 @@ wait 100
 expect note -1
 expect gate_sources 1
 expect gate_muted 0
+expect gate_open 1
 key 0 up
 wait 50
 expect note -1
 expect gate_sources 0
+expect gate_open 0
+
+midi 93 3C 64
+wait 30
+expect gate_sources 1
+expect gate_open 1
+midi 83 3C 0
+wait 30
+expect gate_sources 0
+expect gate_open 0
 
 # In the stopped state keys are only gate sources. Once PLAY starts the drone,
 # holding any key or accepted MIDI note mutes the running field until release.

@@ -500,6 +500,11 @@ static int gate_source_active(void)
     return 0;
 }
 
+static int gate_open(void)
+{
+    return voice.running ? !gate_source_active() : gate_source_active();
+}
+
 static void drain_midi(void)
 {
     uint32_t packet;
@@ -671,8 +676,10 @@ void app_init(void)
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     uint32_t master = master_q12 > 4096u ? 4096u : master_q12;
+    int source_active;
     drain_midi();
-    if (voice.running)
+    source_active = gate_source_active();
+    if (voice.running || source_active)
         voice.elapsed_samples += n;
 
     for (uint32_t i = 0; i < n; ++i) {
@@ -688,7 +695,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         voice.smooth_spread = slew_parameter(voice.smooth_spread, voice.spread);
         motion = motion_hz_q16(voice.smooth_motion);
 
-        if (voice.running) {
+        if (voice.running || source_active) {
             for (uint32_t part = 0; part < voice.parts; ++part) {
                 uint32_t frequency = part_frequency(position, part);
                 voice.phase_increment[part] =
@@ -700,7 +707,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             mixed /= (int32_t)voice.parts;
             voice.position_phase += q16_product_div_sample(motion, warp);
             voice.position_phase &= 0xFFFFFFFFu;
-            if (gate_source_active())
+            if (!gate_open())
                 mixed = 0;
         } else {
             mixed = 0;
@@ -1236,12 +1243,12 @@ int app_expect(const char *what, int *got)
     else if (same_text(what, "motion")) *got = voice.motion;
     else if (same_text(what, "spread")) *got = voice.spread;
     else if (same_text(what, "parts")) *got = voice.parts;
-    else if (same_text(what, "audio_active")) *got = voice.running;
+    else if (same_text(what, "audio_active")) *got = gate_open();
     else if (same_text(what, "gate_sources")) *got = gate_source_active();
     else if (same_text(what, "gate_muted"))
         *got = voice.running && gate_source_active();
     else if (same_text(what, "gate_open"))
-        *got = voice.running && !gate_source_active();
+        *got = gate_open();
     else if (same_text(what, "credits_page")) *got = voice.credits_page;
     else if (same_text(what, "midi_page")) *got = voice.midi_page;
     else if (same_text(what, "midi_channel")) *got = voice.midi_channel;
