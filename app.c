@@ -1138,7 +1138,8 @@ static void draw_developer_page(void)
         cv_text(18, 174, &FONT_XS, "TRIG", NRDLR_LABEL_COLOR);
         cv_text(70, 174, &FONT_B, trig_names[voice.trig], NRDLR_LIME_COLOR);
         int_text(voice.trig_mix >> 9, value);
-        cv_text(150, 174, &FONT_XS, value, NRDLR_LABEL_COLOR);
+        cv_text(150, 174, &FONT_XS, "VAR", NRDLR_LABEL_COLOR);
+        cv_text(178, 174, &FONT_XS, value, NRDLR_LABEL_COLOR);
         cv_text(18, 196, &FONT_XS, "MOTION", NRDLR_LABEL_COLOR);
         int_text(voice.encoder_values[4], value);
         cv_text(82, 196, &FONT_B, value, NRDLR_LIME_COLOR);
