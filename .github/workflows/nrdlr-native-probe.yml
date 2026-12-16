@@ -217,6 +217,7 @@ jobs:
           grep -Fq 'fm_midi_channel_allowed' nrdlr/app.c
           grep -Fq 'voice.cc_seen' nrdlr/app.c
           grep -Fq '#include "touch.h"' nrdlr/app.c
+          grep -Fq '#define APP_TOUCH' nrdlr/app.h
           grep -Fq 'touch_on(1)' nrdlr/app.c
           grep -Fq 'touch_poll()' nrdlr/app.c
           grep -Fq 'static void drain_touch' nrdlr/app.c
