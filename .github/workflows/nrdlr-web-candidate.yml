@@ -1,0 +1,121 @@
+name: nrdlr-web-candidate
+
+on:
+  release:
+    types:
+      - published
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "NRDLR release tag whose firmware package should be deployed"
+        required: true
+        default: nrdlr-v1.0.0
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.release.tag_name || inputs.release_tag }}
+  cancel-in-progress: true
+
+jobs:
+  website:
+    name: Package NRDLR browser installer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+      VENDOR_TAG: boaro-v1.1.0
+
+    steps:
+      - name: Check out release source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.release_tag }}
+          persist-credentials: false
+
+      - name: Download and verify release firmware
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$RELEASE_TAG" in
+            nrdlr-v*) ;;
+            *) echo "unexpected release tag: $RELEASE_TAG" >&2; exit 1 ;;
+          esac
+          mkdir -p site/downloads
+          release_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}"
+          curl --fail --location --retry 3 "$release_url/nrdlr-usb.fwsc" \
+            --output site/downloads/nrdlr-usb.fwsc
+          curl --fail --location --retry 3 "$release_url/SHA256SUMS" \
+            --output "$RUNNER_TEMP/release-SHA256SUMS"
+          expected_hash="$(awk '$NF == "nrdlr-usb.fwsc" { print $1; exit }' "$RUNNER_TEMP/release-SHA256SUMS")"
+          test -n "$expected_hash"
+          actual_hash="$(sha256sum site/downloads/nrdlr-usb.fwsc | awk '{print $1}')"
+          test "$actual_hash" = "$expected_hash"
+          printf '%s  downloads/nrdlr-usb.fwsc\n' "$actual_hash" > site/SHA256SUMS
+
+      - name: Assemble website payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p site/web/vendor/fm1-base
+          cp install.html site/install.html
+          cp web/nrdlr-installer.js site/web/nrdlr-installer.js
+          vendor_base="https://raw.githubusercontent.com/BridgeTech-Agent-Lab/boaro/${VENDOR_TAG}/web/vendor/fm1-base"
+          for file in fm1ota.js fm1pkg.js fm1ports.js NOTICE.md; do
+            curl --fail --location --retry 3 "$vendor_base/$file" \
+              --output "site/web/vendor/fm1-base/$file"
+          done
+          cat > site/README.md <<EOF
+          # NRDLR web installer payload
+
+          Release: ${RELEASE_TAG}
+
+          Deploy the contents of this directory at the website's /nrdlr/ path.
+          The package belongs at /nrdlr/downloads/nrdlr-usb.fwsc.
+          EOF
+
+      - name: Validate website payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s site/install.html
+          test -s site/web/nrdlr-installer.js
+          test -s site/downloads/nrdlr-usb.fwsc
+          test -s site/SHA256SUMS
+          for file in fm1ota.js fm1pkg.js fm1ports.js; do
+            test -s "site/web/vendor/fm1-base/$file"
+            node --check "site/web/vendor/fm1-base/$file"
+          done
+          node --check site/web/nrdlr-installer.js
+          grep -Fq 'data-package-url="./downloads/nrdlr-usb.fwsc"' site/install.html
+          grep -Fq 'const PACKAGE_URL = "./downloads/nrdlr-usb.fwsc";' site/web/nrdlr-installer.js
+          grep -Fq 'const EXPECTED_PRODUCT = "FM-1_7267010000";' site/web/nrdlr-installer.js
+          grep -Fq "nrdlr-v1.0.0/nrdlr-usb.fwsc" site/install.html
+          (cd site && sha256sum -c SHA256SUMS)
+
+      - name: Create stable website release archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          release_version="${RELEASE_TAG#nrdlr-}"
+          tar -czf "nrdlr-web-${release_version}.tar.gz" -C site .
+          test -s "nrdlr-web-${release_version}.tar.gz"
+
+      - name: Attach website archive to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          release_version="${RELEASE_TAG#nrdlr-}"
+          gh release upload "$RELEASE_TAG" "nrdlr-web-${release_version}.tar.gz" \
+            --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Upload deployable website candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: nrdlr-web-${{ github.run_number }}-candidate
+          path: site
+          if-no-files-found: error
+          retention-days: 30

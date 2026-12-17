@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Install NRDLR, The Nerdler drone synthesizer, on an M-VAVE FM-1.">
+  <title>Install NRDLR for FM-1</title>
+</head>
+<body>
+  <header>
+    <nav aria-label="Primary navigation">
+      <a href="./">NRDLR</a>
+      <a href="#install">Install</a>
+      <a href="#about">About NRDLR</a>
+      <a href="#credits">Credits</a>
+    </nav>
+  </header>
+
+  <main>
+    <header>
+      <p>M-VAVE FM-1</p>
+      <h1>Meet The Nerdler.</h1>
+      <p>
+        NRDLR is a generative drone synthesizer driven by a moving mathematical
+        field, bounded trigonometric voices, and a synchronized keybed light wave.
+      </p>
+    </header>
+
+    <section id="install" aria-labelledby="install-heading">
+      <h2 id="install-heading">Install NRDLR</h2>
+      <p>
+        Installation takes place in your browser. You do not need a separate
+        utility or any knowledge of firmware files.
+      </p>
+      <ol>
+        <li>Use Chrome or Edge on a computer and connect your FM-1 with a USB data cable.</li>
+        <li>Click <strong>Check release package</strong>.</li>
+        <li>Click <strong>Check FM-1 connection</strong>, choose your FM-1, then click <strong>Install NRDLR</strong>.</li>
+      </ol>
+      <p>Keep the FM-1 connected and powered until installation is complete.</p>
+
+      <div id="nrdlr-installer" data-package-url="./downloads/nrdlr-usb.fwsc">
+        <p>
+          <button id="nrdlr-prepare" type="button">Check release package</button>
+          <button id="nrdlr-connect" type="button" disabled>Check FM-1 connection</button>
+          <button id="nrdlr-install" type="button" disabled>Install NRDLR</button>
+        </p>
+        <p id="nrdlr-package-status" role="status" aria-live="polite">Loading the NRDLR release package…</p>
+        <progress id="nrdlr-progress" value="0" max="100" hidden></progress>
+        <pre id="nrdlr-log" aria-live="polite"></pre>
+        <p>
+          If automatic loading is unavailable, download
+          <a href="https://github.com/BridgeTech-Agent-Lab/nrdlr/releases/download/nrdlr-v1.0.0/nrdlr-usb.fwsc">nrdlr-usb.fwsc</a>
+          and select it here:
+          <input id="nrdlr-package-file" type="file" accept=".fwsc,application/octet-stream">
+        </p>
+      </div>
+    </section>
+
+    <section id="about" aria-labelledby="about-heading">
+      <h2 id="about-heading">What you are installing</h2>
+      <p>
+        NRDLR turns the FM-1 into a playable mathematical drone instrument.
+        PLAY starts the field, the keybed and MIDI notes control the gate, and
+        the keybed LEDs become a synchronized visual wave.
+      </p>
+      <ul>
+        <li>Moving mathematical field with ARC, DESCENT, ASCENT, FOLD, DRIFT, ORBIT, CASCADE, and CLOUD modes</li>
+        <li>SINE, COS, TAN, and mixed trigonometric voices</li>
+        <li>Adjustable root, motion, spread, shape, variation, and parts</li>
+        <li>MIDI channel selection and MIDI CC monitoring</li>
+        <li>Bit Crusher effect with browser-visible bypass control</li>
+        <li>Keybed LED light show synchronized to the drone field</li>
+      </ul>
+    </section>
+
+    <section id="requirements" aria-labelledby="requirements-heading">
+      <h2 id="requirements-heading">What you need</h2>
+      <ul>
+        <li>An M-VAVE FM-1</li>
+        <li>A computer with Chrome or Edge</li>
+        <li>A USB data cable</li>
+        <li>Stable power while installation is running</li>
+      </ul>
+    </section>
+
+    <section id="credits" aria-labelledby="credits-heading">
+      <h2 id="credits-heading">Credits and notices</h2>
+      <p>NRDLR by Haze Anderson, with development assistance by OpenAI Codex.</p>
+      <p>
+        NRDLR is built on the open FM-1 platform foundation
+        <a href="https://github.com/charlesvestal/fm1-base">fm1-base</a> by
+        Charles Vestal and contributors. NRDLR is an independent community
+        project and is not affiliated with or endorsed by M-VAVE.
+      </p>
+    </section>
+  </main>
+
+  <footer><p>NRDLR v1.0.0 · Haze Anderson</p></footer>
+  <script type="module" src="./web/nrdlr-installer.js"></script>
+</body>
+</html>
