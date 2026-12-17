@@ -11,6 +11,7 @@
 #include "framework/led.h"
 #include "framework/midi.h"
 #include "identity.h"
+#include "version.h"
 #include "touch.h"
 #include "ui/nrdlr_nerd_face_assets.h"
 #include "ui/nrdlr_splash_assets.h"
@@ -866,6 +867,7 @@ static void draw_nrdlr_splash(void)
         control >>= 1;
         --control_bits;
     }
+    cv_text(85, 225, &FONT_T, NRDLR_VERSION_LABEL, NRDLR_LABEL_COLOR);
     cv_blit(0, 0);
 }
 
