@@ -1,0 +1,8 @@
+{
+  "what": "A generative drone synthesizer for the M-VAVE FM-1. Explore a moving mathematical field with bounded trigonometric voices, a synchronized keybed light wave, MIDI gating, and a Bit Crusher effect.",
+  "displayname": "NRDLR / The Nerdler",
+  "author": "Haze Anderson",
+  "kinds": ["synth"],
+  "image": "nrdlr-splash.png",
+  "color": "#8EAA62"
+}
