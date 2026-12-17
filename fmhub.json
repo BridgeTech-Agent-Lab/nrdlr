@@ -3,6 +3,7 @@
   "displayname": "NRDLR / The Nerdler",
   "author": "Haze Anderson",
   "kinds": ["synth", "generative", "ambient", "drone"],
+  "verify": "hub-7eb7bf35",
   "image": "nrdlr-splash.png",
   "color": "#8EAA62"
 }
