@@ -867,7 +867,7 @@ static void draw_nrdlr_splash(void)
         control >>= 1;
         --control_bits;
     }
-    cv_text(85, 225, &FONT_T, NRDLR_VERSION_LABEL, NRDLR_LABEL_COLOR);
+    cv_text(85, 225, &FONT_T, NRDLR_VERSION_LABEL, NRDLR_LIME_COLOR);
     cv_blit(0, 0);
 }
 
