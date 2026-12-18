@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Install NRDLR, The Nerdler drone synthesizer, on an M-VAVE FM-1.">
-  <title>Install NRDLR for FM-1</title>
+  <title>Install NRDLR ${version} for FM-1</title>
 </head>
 <body>
   <header>
     <nav aria-label="Primary navigation">
-      <a href="./">NRDLR</a>
+      <a href="./">NRDLR ${version}</a>
       <a href="#install">Install</a>
       <a href="#about">About NRDLR</a>
       <a href="#credits">Credits</a>
@@ -21,7 +21,7 @@
       <p>M-VAVE FM-1</p>
       <h1>Meet The Nerdler.</h1>
       <p>
-        NRDLR is a generative drone synthesizer driven by a moving mathematical
+        NRDLR ${version} is a generative drone synthesizer driven by a moving mathematical
         field, bounded trigonometric voices, and a synchronized keybed light wave.
       </p>
     </header>
@@ -29,8 +29,7 @@
     <section id="install" aria-labelledby="install-heading">
       <h2 id="install-heading">Install NRDLR</h2>
       <p>
-        Installation takes place in your browser. You do not need a separate
-        utility or any knowledge of firmware files.
+        Installation takes place in your browser. You do not need a separate utility.
       </p>
       <ol>
         <li>Use Chrome or Edge on a computer and connect your FM-1 with a USB data cable.</li>
@@ -50,7 +49,7 @@
         <pre id="nrdlr-log" aria-live="polite"></pre>
         <p>
           If automatic loading is unavailable, download
-          <a href="https://github.com/BridgeTech-Agent-Lab/nrdlr/releases/download/nrdlr-v1.0.0/nrdlr-usb.fwsc">nrdlr-usb.fwsc</a>
+          <a href="https://github.com/BridgeTech-Agent-Lab/nrdlr/releases/download/nrdlr-v${version}/nrdlr-usb.fwsc">nrdlr-usb.fwsc</a>
           and select it here:
           <input id="nrdlr-package-file" type="file" accept=".fwsc,application/octet-stream">
         </p>
@@ -96,7 +95,7 @@
     </section>
   </main>
 
-  <footer><p>NRDLR v1.0.0 · Haze Anderson</p></footer>
+  <footer><p>NRDLR ${version} · Haze Anderson</p></footer>
   <script type="module" src="./web/nrdlr-installer.js"></script>
 </body>
 </html>

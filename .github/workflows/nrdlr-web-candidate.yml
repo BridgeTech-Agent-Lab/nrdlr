@@ -59,7 +59,20 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p site/web/vendor/fm1-base
-          cp install.html site/install.html
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          tag = os.environ["RELEASE_TAG"]
+          version = tag.removeprefix("nrdlr-v")
+          if not version or version == tag:
+              raise SystemExit(f"unexpected release tag: {tag}")
+          template = Path("install.html").read_text()
+          rendered = template.replace("${version}", version)
+          if "${version}" in rendered:
+              raise SystemExit("unresolved ${version} placeholder")
+          Path("site/install.html").write_text(rendered)
+          PY
           cp web/nrdlr-installer.js site/web/nrdlr-installer.js
           vendor_base="https://raw.githubusercontent.com/BridgeTech-Agent-Lab/boaro/${VENDOR_TAG}/web/vendor/fm1-base"
           for file in fm1ota.js fm1pkg.js fm1ports.js NOTICE.md; do
@@ -91,7 +104,9 @@ jobs:
           grep -Fq 'data-package-url="./downloads/nrdlr-usb.fwsc"' site/install.html
           grep -Fq 'const PACKAGE_URL = "./downloads/nrdlr-usb.fwsc";' site/web/nrdlr-installer.js
           grep -Fq 'const EXPECTED_PRODUCT = "FM-1_7267010000";' site/web/nrdlr-installer.js
-          grep -Fq "nrdlr-v1.0.0/nrdlr-usb.fwsc" site/install.html
+          grep -Fq "nrdlr-v${RELEASE_TAG#nrdlr-v}/nrdlr-usb.fwsc" site/install.html
+          grep -Fq "NRDLR ${RELEASE_TAG#nrdlr-v}" site/install.html
+          ! grep -Fq '${version}' site/install.html
           (cd site && sha256sum -c SHA256SUMS)
 
       - name: Create stable website release archive
