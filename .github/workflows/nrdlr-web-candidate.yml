@@ -43,12 +43,22 @@ jobs:
             *) echo "unexpected release tag: $RELEASE_TAG" >&2; exit 1 ;;
           esac
           mkdir -p site/downloads
+          release_version="${RELEASE_TAG#nrdlr-v}"
+          test -n "$release_version"
+          release_package="nrdlr-${release_version}.fwsc"
           release_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}"
-          curl --fail --location --retry 3 "$release_url/nrdlr-usb.fwsc" \
-            --output site/downloads/nrdlr-usb.fwsc
+          if ! curl --fail --location --retry 3 "$release_url/$release_package" \
+            --output "$RUNNER_TEMP/$release_package"; then
+            release_package="nrdlr-usb.fwsc"
+            curl --fail --location --retry 3 "$release_url/$release_package" \
+              --output "$RUNNER_TEMP/$release_package"
+          fi
+          cp "$RUNNER_TEMP/$release_package" site/downloads/nrdlr-usb.fwsc
+          printf '%s\n' "$release_package" > "$RUNNER_TEMP/release-package-name"
           curl --fail --location --retry 3 "$release_url/SHA256SUMS" \
             --output "$RUNNER_TEMP/release-SHA256SUMS"
-          expected_hash="$(awk '$NF == "nrdlr-usb.fwsc" { print $1; exit }' "$RUNNER_TEMP/release-SHA256SUMS")"
+          release_package="$(cat "$RUNNER_TEMP/release-package-name")"
+          expected_hash="$(awk -v package="$release_package" '$NF == package { print $1; exit }' "$RUNNER_TEMP/release-SHA256SUMS")"
           test -n "$expected_hash"
           actual_hash="$(sha256sum site/downloads/nrdlr-usb.fwsc | awk '{print $1}')"
           test "$actual_hash" = "$expected_hash"
@@ -104,7 +114,7 @@ jobs:
           grep -Fq 'data-package-url="./downloads/nrdlr-usb.fwsc"' site/install.html
           grep -Fq 'const PACKAGE_URL = "./downloads/nrdlr-usb.fwsc";' site/web/nrdlr-installer.js
           grep -Fq 'const EXPECTED_PRODUCT = "FM-1_7267010000";' site/web/nrdlr-installer.js
-          grep -Fq "nrdlr-v${RELEASE_TAG#nrdlr-v}/nrdlr-usb.fwsc" site/install.html
+          grep -Fq "nrdlr-v${RELEASE_TAG#nrdlr-v}/nrdlr-${RELEASE_TAG#nrdlr-v}.fwsc" site/install.html
           grep -Fq "NRDLR ${RELEASE_TAG#nrdlr-v}" site/install.html
           ! grep -Fq '${version}' site/install.html
           (cd site && sha256sum -c SHA256SUMS)

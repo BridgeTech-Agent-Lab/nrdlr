@@ -437,16 +437,21 @@ jobs:
           mkdir -p "$candidate"
           package_source=(nrdlr/build/*.fwsc)
           test "${#package_source[@]}" -eq 1
-          cp "${package_source[0]}" "$candidate/nrdlr-usb.fwsc"
-          (cd "$candidate" && sha256sum nrdlr-usb.fwsc > SHA256SUMS)
-          CANDIDATE_DIR="$candidate" python3 - <<'PY'
+          if [[ "$NRDLR_RELEASE_VERSION" == "DEV" ]]; then
+            package_name="nrdlr-usb.fwsc"
+          else
+            package_name="nrdlr-${NRDLR_RELEASE_VERSION}.fwsc"
+          fi
+          cp "${package_source[0]}" "$candidate/$package_name"
+          (cd "$candidate" && sha256sum "$package_name" > SHA256SUMS)
+          CANDIDATE_DIR="$candidate" CANDIDATE_PACKAGE_NAME="$package_name" python3 - <<'PY'
           import hashlib
           import json
           import os
           from pathlib import Path
 
           candidate = Path(os.environ["CANDIDATE_DIR"])
-          package = candidate / "nrdlr-usb.fwsc"
+          package = candidate / os.environ["CANDIDATE_PACKAGE_NAME"]
           manifest = json.loads(Path("nrdlr/build/firmware.json").read_text())
           package_hash = hashlib.sha256(package.read_bytes()).hexdigest()
           raw = package.read_bytes()
@@ -483,7 +488,7 @@ jobs:
 
           - Foundation: `charlesvestal/fm1-base`
           - Foundation revision: `{os.environ['FM1_BASE_REF']}`
-          - Package: `nrdlr-usb.fwsc`
+          - Package: `{package.name}`
           - Manifest ID/name: `{manifest['id']}` / `{manifest['name']}`
           - Package identity: `{product}`
           - Workflow run: `{os.environ['RUN_URL']}`
@@ -501,7 +506,7 @@ jobs:
           """
           )
           entries = sorted(path.name for path in candidate.iterdir())
-          assert entries == ["README.md", "SHA256SUMS", "nrdlr-usb.fwsc"], entries
+          assert entries == ["README.md", "SHA256SUMS", package.name], entries
           assert not any(path.is_dir() for path in candidate.iterdir())
           print(f"handoff_candidate {candidate}")
           print(f"package_sha256 {package_hash}")
