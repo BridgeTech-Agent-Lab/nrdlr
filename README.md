@@ -48,7 +48,7 @@ four parts, and Trig Variation 30.
 | K4 | Trig Variation (0–100%) |
 | ALGO | Trig Function (sine, cosine, bounded tangent, mixed) |
 | PRESET | Shape (−1…+1) |
-| OCT− / OCT+ | Parts down / up (1–8) |
+| OCT− / OCT+ | Parts down / up (1–8), including on MIDI and FX pages |
 | PLAY/STOP | Start / stop |
 | SAVE | Hold / release parameter updates |
 | HOME | Reset defaults |
