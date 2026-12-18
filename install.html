@@ -4,26 +4,32 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Install NRDLR, The Nerdler drone synthesizer, on an M-VAVE FM-1.">
-  <title>Install NRDLR ${version} for FM-1</title>
+  <title>Install NRDLR v${version} for FM-1</title>
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="../assets/css/boaro.css">
 </head>
-<body>
-  <header>
-    <nav aria-label="Primary navigation">
-      <a href="./">NRDLR ${version}</a>
+<body class="boaro-page">
+  <header class="site-header">
+    <nav class="boaro-nav" aria-label="Primary navigation">
+      <a class="boaro-brand" href="../downloads.html">NRDLR v${version}</a>
       <a href="#install">Install</a>
       <a href="#about">About NRDLR</a>
+      <a href="../downloads.html">Downloads</a>
       <a href="#credits">Credits</a>
     </nav>
   </header>
 
-  <main>
-    <header>
-      <p>M-VAVE FM-1</p>
-      <h1>Meet The Nerdler.</h1>
-      <p>
-        NRDLR ${version} is a generative drone synthesizer driven by a moving mathematical
-        field, bounded trigonometric voices, and a synchronized keybed light wave.
-      </p>
+  <main id="content">
+    <header class="page-header nrdlr-page-header">
+      <div class="page-header-copy">
+        <p>M-VAVE FM-1</p>
+        <h1>Meet The Nerdler.</h1>
+        <p>
+          NRDLR v${version} is a generative drone synthesizer driven by a moving mathematical
+          field, bounded trigonometric voices, and a synchronized keybed light wave.
+        </p>
+      </div>
+      <img class="boaro-page-image" src="../assets/images/nrdlr-splash.png" alt="NRDLR firmware splash screen" />
     </header>
 
     <section id="install" aria-labelledby="install-heading">
@@ -95,7 +101,7 @@
     </section>
   </main>
 
-  <footer><p>NRDLR ${version} · Haze Anderson</p></footer>
+  <footer><p>NRDLR v${version} · Haze Anderson</p></footer>
   <script type="module" src="./web/nrdlr-installer.js"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@ import {
 
 const PACKAGE_URL = "./downloads/nrdlr-usb.fwsc";
 const EXPECTED_PRODUCT = "${package_identity}";
+const RELEASE_VERSION = "${version}";
 const EXPECTED_PACKAGE_BYTES = null;
 const EXPECTED_PACKAGE_SHA256 = null;
 
@@ -80,7 +81,7 @@ async function loadReleasePackage() {
   try {
     const response = await fetch(PACKAGE_URL, { cache: "no-store" });
     if (!response.ok) throw new Error(`release download returned HTTP ${response.status}`);
-    await prepare(new Uint8Array(await response.arrayBuffer()), "NRDLR v1.0.0 package");
+    await prepare(new Uint8Array(await response.arrayBuffer()), `NRDLR v${RELEASE_VERSION} package`);
   } catch (error) {
     resetDeviceState();
     say("Choose nrdlr-usb.fwsc to load the verified release package.");

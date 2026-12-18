@@ -10,6 +10,10 @@ on:
         description: "NRDLR release tag whose firmware package should be deployed"
         required: true
         default: nrdlr-v1.0.0
+      template_ref:
+        description: "Branch or ref containing the website templates"
+        required: true
+        default: main
 
 permissions:
   contents: write
@@ -31,7 +35,7 @@ jobs:
       - name: Check out release source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.release.tag_name || inputs.release_tag }}
+          ref: ${{ github.event.release.tag_name || inputs.template_ref }}
           persist-credentials: false
 
       - name: Download and verify release firmware
@@ -92,13 +96,14 @@ jobs:
           parts = (version.split(".") + ["0", "0"])[:3]
           identity = "FM-1_7267" + "".join(f"{int(part):02d}" for part in parts)
           template = Path("web/nrdlr-installer.js").read_text()
+          rendered = template.replace("${version}", version)
           rendered, count = re.subn(
               r'const EXPECTED_PRODUCT = "[^"]+";',
               f'const EXPECTED_PRODUCT = "{identity}";',
-              template,
+              rendered,
           )
-          if count != 1 or "${package_identity}" in rendered:
-              raise SystemExit("could not render EXPECTED_PRODUCT")
+          if count != 1 or "${package_identity}" in rendered or "${version}" in rendered:
+              raise SystemExit("could not render installer metadata")
           Path("site/web/nrdlr-installer.js").write_text(rendered)
           with open(os.environ["GITHUB_ENV"], "a") as env:
               env.write(f"PACKAGE_IDENTITY={identity}\n")
@@ -134,8 +139,10 @@ jobs:
           grep -Fq 'const PACKAGE_URL = "./downloads/nrdlr-usb.fwsc";' site/web/nrdlr-installer.js
           grep -Fq "const EXPECTED_PRODUCT = \"$PACKAGE_IDENTITY\";" site/web/nrdlr-installer.js
           grep -Fq "nrdlr-v${RELEASE_TAG#nrdlr-v}/nrdlr-${RELEASE_TAG#nrdlr-v}.fwsc" site/install.html
-          grep -Fq "NRDLR ${RELEASE_TAG#nrdlr-v}" site/install.html
+          grep -Fq "NRDLR v${RELEASE_TAG#nrdlr-v}" site/install.html
+          grep -Fq "NRDLR v${RELEASE_TAG#nrdlr-v} package" site/web/nrdlr-installer.js
           ! grep -Fq '${version}' site/install.html
+          ! grep -Fq '${version}' site/web/nrdlr-installer.js
           (cd site && sha256sum -c SHA256SUMS)
 
       - name: Create stable website release archive
