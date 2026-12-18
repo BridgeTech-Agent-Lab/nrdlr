@@ -91,6 +91,13 @@ static inline void fm_fx_shell_cycle(FmFxShell *shell)
     shell->selected = (uint8_t)((shell->selected + 1u) % shell->effect_count);
 }
 
+static inline void fm_fx_shell_select(FmFxShell *shell, uint32_t selected)
+{
+    if (!shell || !shell->effect_count || selected >= shell->effect_count)
+        return;
+    shell->selected = (uint8_t)selected;
+}
+
 static inline const FmFxDescriptor *fm_fx_shell_selected(
     const FmFxShell *shell)
 {

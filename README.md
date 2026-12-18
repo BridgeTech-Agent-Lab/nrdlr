@@ -63,6 +63,8 @@ The canonical source repository is
 [`BridgeTech-Agent-Lab/nrdlr`](https://github.com/BridgeTech-Agent-Lab/nrdlr).
 NRDLR is built against the pinned `charlesvestal/fm1-base` revision
 `4860f8cd8ae671a8f69cccf279fbc1c2dc475680` and is licensed under MPL-2.0.
+Its reusable framework snapshot is synchronized with FM-1 Foundation v1.0.3;
+NRDLR-specific drone timing, FX behavior, and gate policy remain product-owned.
 
 The five continuous performer controls use 7-bit logical resolution (127
 steps, with Shape signed). The firmware expands those steps back into the

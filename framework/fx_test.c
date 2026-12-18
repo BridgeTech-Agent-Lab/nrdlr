@@ -24,6 +24,10 @@ int main(void)
     CHECK(!fm_fx_shell_enabled(&shell));
     CHECK(fm_fx_shell_value(&shell, 0u) == 25);
     CHECK(fm_fx_shell_value(&shell, 3u) == 0);
+    fm_fx_shell_select(&shell, 0u);
+    CHECK(fm_fx_shell_selected(&shell) == &descriptor);
+    fm_fx_shell_select(&shell, 1u);
+    CHECK(fm_fx_shell_selected(&shell) == &descriptor);
     fm_fx_shell_enter(&shell);
     CHECK(fm_fx_shell_is_active(&shell));
     CHECK(fm_fx_shell_adjust(&shell, 0u, 10));

@@ -15,6 +15,15 @@ int main(void)
     CHECK(frame.dim_keys == 0x7Eu);
     CHECK(frame.physical_keys == 0x01u);
     CHECK(frame.midi_keys == 0x80u);
+    fm_led_range_indicate(&frame, -2, -4, 4, 0x01u, 0x02u);
+    CHECK(frame.bright_buttons == 0x01u);
+    CHECK(frame.mid_buttons == 0x02u);
+    CHECK(frame.dim_buttons == 0x0Cu);
+
+    fm_led_range_indicate(&frame, -4, -4, 4, 0x01u, 0x02u);
+    CHECK(frame.bright_buttons == 0x01u);
+    CHECK(frame.mid_buttons == 0u);
+    CHECK(frame.dim_buttons == 0x0Cu);
 
     fm_led_compose(&frame, 0x0Fu, 0xFFu, 0x03u, 0x01u, 0x80u, 0);
     CHECK(frame.dim_buttons == 0u);
