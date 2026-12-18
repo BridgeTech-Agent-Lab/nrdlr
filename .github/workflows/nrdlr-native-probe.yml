@@ -294,7 +294,7 @@ jobs:
           grep -Fq '#define NRDLR_BUILD_ID "g' nrdlr/build_id.h
           grep -Fq '#define NRDLR_PACKAGE_ID "FM-1_7267' nrdlr/identity.h
           grep -Fq '#define NRDLR_VERSION_LABEL "VERSION: " NRDLR_VERSION' nrdlr/version.h
-          grep -Fq 'cv_text(85, 225, &FONT_T, NRDLR_VERSION_LABEL, NRDLR_LIME_COLOR)' nrdlr/app.c
+          grep -Fq 'cv_text(85, 220, &FONT_T, NRDLR_VERSION_LABEL, NRDLR_LIME_COLOR)' nrdlr/app.c
           grep -Fq 'draw_developer_page' nrdlr/app.c
           grep -Fq 'cv_text(150, 174, &FONT_XS, "VAR"' nrdlr/app.c
           grep -Fq 'voice.developer_ui' nrdlr/app.c
