@@ -581,13 +581,20 @@ static void drain_buttons(void)
     if (voice.midi_page) {
         if (events.short_press & (1u << B_PLAY))
             voice.midi_page = 0u;
+        else if (events.pressed & (1u << B_FX)) {
+            voice.midi_page = 0u;
+            fm_fx_shell_enter(&voice.fx);
+        }
         adjust_parts(events.pressed);
         return;
     }
     if (voice.fx.active) {
         if (events.short_press & (1u << B_PLAY))
             fm_fx_shell_exit(&voice.fx);
-        if (events.pressed & (1u << B_SEL))
+        else if (events.pressed & (1u << B_GLO)) {
+            fm_fx_shell_exit(&voice.fx);
+            voice.midi_page = 1u;
+        } else if (events.pressed & (1u << B_SEL))
             fm_fx_shell_cycle(&voice.fx);
         adjust_parts(events.pressed);
         return;
@@ -661,16 +668,25 @@ static void update_lights(void)
     uint32_t midi_keys = key < NKEYS ? 1u << key : 1u << (NKEYS - 1u);
     uint32_t bright_buttons = voice.gestures.previous & all_buttons;
 
-    if (voice.fx.active)
+    if (voice.fx.active) {
         bright_buttons |= 1u << B_FX;
-    if (voice.midi_page)
+        bright_buttons |= 1u << B_PLAY;
+    }
+    if (voice.midi_page) {
         bright_buttons |= 1u << B_GLO;
+        bright_buttons |= 1u << B_PLAY;
+    }
     if (voice.credits_page)
         bright_buttons |= 1u << B_EDIT;
     if (voice.developer_ui) {
         bright_buttons |= 1u << B_EDIT;
         bright_buttons |= 1u << B_SEL;
     }
+
+    /* Modal pages own their entry and exit indicators. HOME is deliberately
+     * not a page indicator in NRDLR: PLAY is the sole page exit control. */
+    if (voice.fx.active || voice.midi_page)
+        bright_buttons &= ~(1u << B_HOME);
 
     /* The regular PLAY bit is red; the extra bit selects PLAY's green LED.
      * Keep exactly one state bright so the transport status is unambiguous. */
@@ -1397,6 +1413,12 @@ int app_expect(const char *what, int *got)
         *got = (voice.leds.bright_buttons & LED_PLAY_GREEN) != 0u;
     else if (same_text(what, "play_led_red"))
         *got = (voice.leds.bright_buttons & (1u << B_PLAY)) != 0u;
+    else if (same_text(what, "fx_led"))
+        *got = (voice.leds.bright_buttons & (1u << B_FX)) != 0u;
+    else if (same_text(what, "glo_led"))
+        *got = (voice.leds.bright_buttons & (1u << B_GLO)) != 0u;
+    else if (same_text(what, "home_led"))
+        *got = (voice.leds.bright_buttons & (1u << B_HOME)) != 0u;
     else if (same_text(what, "fx_page")) *got = voice.fx.active;
     else if (same_text(what, "fx_selected"))
         *got = voice.fx.active ? (int)voice.fx.selected : -1;

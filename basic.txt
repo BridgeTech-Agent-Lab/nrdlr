@@ -18,6 +18,8 @@ tap FX
 wait 30
 expect fx_page 1
 expect play_led_red 1
+expect fx_led 1
+expect home_led 0
 expect fx_selected 0
 expect fx_enabled 0
 expect fx_param0 12
@@ -45,6 +47,25 @@ expect fx_enabled 1
 tap SEL
 wait 30
 expect fx_selected 0
+tap PLAY
+wait 30
+expect fx_page 0
+
+# Short-page controls remain available from other short-page screens. The
+# page entry button stays lit, PLAY remains the sole exit, and HOME is not a
+# modal-page indicator.
+tap GLO
+wait 30
+expect midi_page 1
+expect glo_led 1
+expect play_led_red 1
+expect home_led 0
+tap FX
+wait 30
+expect midi_page 0
+expect fx_page 1
+expect fx_led 1
+expect play_led_red 1
 tap PLAY
 wait 30
 expect fx_page 0
