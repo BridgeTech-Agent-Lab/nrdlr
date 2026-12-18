@@ -71,6 +71,7 @@ jobs:
           mkdir -p site/web/vendor/fm1-base
           python3 - <<'PY'
           import os
+          import re
           from pathlib import Path
 
           tag = os.environ["RELEASE_TAG"]
@@ -91,9 +92,13 @@ jobs:
           parts = (version.split(".") + ["0", "0"])[:3]
           identity = "FM-1_7267" + "".join(f"{int(part):02d}" for part in parts)
           template = Path("web/nrdlr-installer.js").read_text()
-          rendered = template.replace("${package_identity}", identity)
-          if "${package_identity}" in rendered:
-              raise SystemExit("unresolved ${package_identity} placeholder")
+          rendered, count = re.subn(
+              r'const EXPECTED_PRODUCT = "[^"]+";',
+              f'const EXPECTED_PRODUCT = "{identity}";',
+              template,
+          )
+          if count != 1 or "${package_identity}" in rendered:
+              raise SystemExit("could not render EXPECTED_PRODUCT")
           Path("site/web/nrdlr-installer.js").write_text(rendered)
           with open(os.environ["GITHUB_ENV"], "a") as env:
               env.write(f"PACKAGE_IDENTITY={identity}\n")
