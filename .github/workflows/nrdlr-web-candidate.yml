@@ -83,7 +83,21 @@ jobs:
               raise SystemExit("unresolved ${version} placeholder")
           Path("site/install.html").write_text(rendered)
           PY
-          cp web/nrdlr-installer.js site/web/nrdlr-installer.js
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          version = os.environ["RELEASE_TAG"].removeprefix("nrdlr-v").split("-", 1)[0]
+          parts = (version.split(".") + ["0", "0"])[:3]
+          identity = "FM-1_7267" + "".join(f"{int(part):02d}" for part in parts)
+          template = Path("web/nrdlr-installer.js").read_text()
+          rendered = template.replace("${package_identity}", identity)
+          if "${package_identity}" in rendered:
+              raise SystemExit("unresolved ${package_identity} placeholder")
+          Path("site/web/nrdlr-installer.js").write_text(rendered)
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              env.write(f"PACKAGE_IDENTITY={identity}\n")
+          PY
           vendor_base="https://raw.githubusercontent.com/BridgeTech-Agent-Lab/boaro/${VENDOR_TAG}/web/vendor/fm1-base"
           for file in fm1ota.js fm1pkg.js fm1ports.js NOTICE.md; do
             curl --fail --location --retry 3 "$vendor_base/$file" \
@@ -113,7 +127,7 @@ jobs:
           node --check site/web/nrdlr-installer.js
           grep -Fq 'data-package-url="./downloads/nrdlr-usb.fwsc"' site/install.html
           grep -Fq 'const PACKAGE_URL = "./downloads/nrdlr-usb.fwsc";' site/web/nrdlr-installer.js
-          grep -Fq 'const EXPECTED_PRODUCT = "FM-1_7267010000";' site/web/nrdlr-installer.js
+          grep -Fq "const EXPECTED_PRODUCT = \"$PACKAGE_IDENTITY\";" site/web/nrdlr-installer.js
           grep -Fq "nrdlr-v${RELEASE_TAG#nrdlr-v}/nrdlr-${RELEASE_TAG#nrdlr-v}.fwsc" site/install.html
           grep -Fq "NRDLR ${RELEASE_TAG#nrdlr-v}" site/install.html
           ! grep -Fq '${version}' site/install.html
