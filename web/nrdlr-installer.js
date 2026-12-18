@@ -125,7 +125,7 @@ async function install() {
         }
         say(step === "done" ? `Installed and verified: ${a}` : "Installing NRDLR…");
       });
-    say("Done. Power-cycle the FM-1 and enjoy NRDLR.");
+    say(`Done. Power-cycle the FM-1 and confirm VERSION: ${RELEASE_VERSION} on the splash screen.`);
     progress.value = 100;
   } finally {
     state.installing = false;

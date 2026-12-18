@@ -138,6 +138,7 @@ jobs:
           grep -Fq 'data-package-url="./downloads/nrdlr-usb.fwsc"' site/install.html
           grep -Fq 'const PACKAGE_URL = "./downloads/nrdlr-usb.fwsc";' site/web/nrdlr-installer.js
           grep -Fq "const EXPECTED_PRODUCT = \"$PACKAGE_IDENTITY\";" site/web/nrdlr-installer.js
+          grep -Fq "confirm VERSION: ${RELEASE_TAG#nrdlr-v} on the splash screen" site/web/nrdlr-installer.js
           grep -Fq "nrdlr-v${RELEASE_TAG#nrdlr-v}/nrdlr-${RELEASE_TAG#nrdlr-v}.fwsc" site/install.html
           grep -Fq "NRDLR v${RELEASE_TAG#nrdlr-v}" site/install.html
           grep -Fq "const RELEASE_VERSION = \"${RELEASE_TAG#nrdlr-v}\";" site/web/nrdlr-installer.js
