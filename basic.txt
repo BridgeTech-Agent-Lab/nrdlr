@@ -80,6 +80,18 @@ expect stereo_width 0
 turn SELECT 1
 wait 30
 expect stereo_width > 0
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+expect parts 8
+expect render_parts 7
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+expect parts 4
+expect render_parts 4
 tap GLO
 wait 30
 expect midi_page 1

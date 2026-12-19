@@ -261,6 +261,8 @@ jobs:
           grep -Fq '#define NRDLR_GRAPH_Y_SCALE    21' nrdlr/app.c
           grep -Fq '#define NRDLR_GRAPH_Z_SCALE    57' nrdlr/app.c
           grep -Fq 'part_compensation_q16' nrdlr/app.c
+          grep -Fq 'NRDLR_STEREO_PART_LIMIT = 7u' nrdlr/app.c
+          grep -Fq 'nrdlr_render_part_count' nrdlr/app.c
           grep -Fq 'nrdlr-parts-1-reference.wav' nrdlr/tests/basic.txt
           grep -Fq 'nrdlr-parts-8-reference.wav' nrdlr/tests/basic.txt
           grep -Fq 'nr_visual_phase' nrdlr/app.c
@@ -396,6 +398,9 @@ jobs:
           grep -Fq 'expect midi_page 1' nrdlr/tests/basic.txt
           grep -Fq 'expect stereo_page 1' nrdlr/tests/basic.txt
           grep -Fq 'expect stereo_width 0' nrdlr/tests/basic.txt
+          grep -Fq 'expect render_parts 7' nrdlr/tests/basic.txt
+          grep -Fq 'hardware-only buzz' nrdlr/README.md
+          grep -Fq 'Diagnose the eighth-part stereo buzz' nrdlr/docs/todo.md
           grep -Fq 'expect cc_seen 1' nrdlr/tests/basic.txt
           grep -Fq 'midi B3 14 7F' nrdlr/tests/basic.txt
           grep -Fq 'expect field 7' nrdlr/tests/basic.txt

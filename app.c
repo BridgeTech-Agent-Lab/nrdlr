@@ -24,6 +24,7 @@
 enum {
     NRDLR_SAMPLE_RATE = 44100u,
     NRDLR_PART_LIMIT = 8u,
+    NRDLR_STEREO_PART_LIMIT = 7u,
     NRDLR_PLAY_HOLD_FRAMES = 90u,
     NRDLR_CONTROL_COUNT = 7u,
 };
@@ -321,6 +322,16 @@ static int32_t part_compensation_q16(uint32_t parts)
     if (parts > NRDLR_PART_LIMIT)
         parts = NRDLR_PART_LIMIT;
     return gain_q16[parts - 1u];
+}
+
+/* Temporary containment for the eight-part stereo buzz observed on hardware.
+ * Width 0 retains the full eight-part path; any stereo width renders at most
+ * seven parts until we can characterize the artifact with reference audio. */
+static uint32_t nrdlr_render_part_count(void)
+{
+    if (voice.stereo_width && voice.parts > NRDLR_STEREO_PART_LIMIT)
+        return NRDLR_STEREO_PART_LIMIT;
+    return voice.parts;
 }
 
 static int32_t pan_gain_q15(int32_t pan_q16, int toward)
@@ -1213,6 +1224,7 @@ void app_init(void)
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     uint32_t master = master_q12 > 4096u ? 4096u : master_q12;
+    uint32_t render_parts = nrdlr_render_part_count();
     int source_active;
     drain_midi();
     source_active = gate_source_active();
@@ -1254,7 +1266,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         motion = motion_hz_q16(motion_q16);
 
         if (voice.running || source_active) {
-            for (uint32_t part = 0; part < voice.parts; ++part) {
+            for (uint32_t part = 0; part < render_parts; ++part) {
                 uint32_t frequency = part_frequency(position, part,
                                                     field_blend_q16,
                                                     spread_q16, shape_q16,
@@ -1268,9 +1280,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         part_mode(part, trig_mode, trig_mix_q16));
                     mixed += wave;
                     if (voice.stereo_width) {
-                        int32_t position_q16 = voice.parts > 1u
+                        int32_t position_q16 = render_parts > 1u
                             ? (int32_t)(((uint32_t)part * 131072u) /
-                                        (voice.parts - 1u)) - 65536
+                                        (render_parts - 1u)) - 65536
                             : 0;
                         int32_t pan_q16 = (position_q16 *
                                            (int32_t)voice.stereo_width) / 127;
@@ -1283,11 +1295,11 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     }
                 }
             }
-            if (voice.parts) {
-                mixed /= (int32_t)voice.parts;
+            if (render_parts) {
+                mixed /= (int32_t)render_parts;
                 if (voice.stereo_width) {
-                    mixed_left /= (int32_t)voice.parts;
-                    mixed_right /= (int32_t)voice.parts;
+                    mixed_left /= (int32_t)render_parts;
+                    mixed_right /= (int32_t)render_parts;
                 }
             }
             voice.position_phase += q16_product_div_sample(motion, warp);
@@ -1309,9 +1321,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         }
         bitcrusher_process_stereo(&output_left, &output_right);
         output_left = qmul(output_left,
-                           part_compensation_q16(voice.parts));
+                           part_compensation_q16(render_parts));
         output_right = qmul(output_right,
-                            part_compensation_q16(voice.parts));
+                            part_compensation_q16(render_parts));
         output_left = (output_left * (int32_t)master) / 4096;
         output_right = (output_right * (int32_t)master) / 4096;
         output_left *= 256;
@@ -2105,6 +2117,8 @@ int app_expect(const char *what, int *got)
     else if (same_text(what, "motion")) *got = voice.motion;
     else if (same_text(what, "spread")) *got = voice.spread;
     else if (same_text(what, "parts")) *got = voice.parts;
+    else if (same_text(what, "render_parts"))
+        *got = (int)nrdlr_render_part_count();
     else if (same_text(what, "lfo_active")) {
         *got = 1;
         for (uint32_t index = 0; index < NRDLR_LFO_COUNT; ++index)

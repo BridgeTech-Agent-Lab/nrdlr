@@ -1,0 +1,17 @@
+# NRDLR TODO
+
+## Diagnose the eighth-part stereo buzz
+
+Hardware testing found a persistent buzz when all eight parts are requested
+with any nonzero Stereo Width. The buzz disappears at Width 0 and does not
+audibly change pitch as Width increases. As a temporary safety containment,
+nonzero Width renders at most seven parts; Width 0 retains the full eight-part
+path. The UI preserves the requested part count so this behavior is visible as
+a known limitation rather than silently changing the setting.
+
+When revisiting this chore, capture stereo WAV files and oscilloscope traces
+for 7 versus 8 requested parts at Width 0, 1, and 127. Compare SINE and TAN
+trig modes, inspect the eighth part's phase entry, and determine whether the
+artifact is caused by alias-rich oscillator content, phase/cancellation
+changes, or stereo accumulation. Remove the containment only after the
+corrected path passes host and hardware audio checks.

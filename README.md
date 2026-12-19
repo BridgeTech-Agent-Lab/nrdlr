@@ -67,6 +67,13 @@ from dual-mono at 0 through moderate spread to hard left/right placement at
 127. GLO 2/2 is MIDI management, with K1 selecting the MIDI channel. Width 0
 preserves the previous dual-mono output.
 
+Known temporary limitation: when Width is nonzero and the requested part count
+is eight, the audio renderer uses seven parts as a safety containment for a
+hardware-only buzz observed in the eighth-part stereo path. The UI continues
+to show the requested part count, while Width 0 renders all eight. This is a
+TODO for a later diagnostic pass using stereo WAV captures and oscilloscope
+measurements.
+
 The CI workflow builds a complete native package, exercises the engine,
 controls, display, and LED wave on the host, and assembles a checksum-verified
 handoff candidate. NRDLR v1.0.0 is intended for real FM-1 hardware and can be
