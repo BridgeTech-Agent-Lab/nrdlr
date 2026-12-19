@@ -12,6 +12,15 @@ expect trig_mix 15480
 expect led_keys 1
 expect play_led_green 1
 
+# MIDI realtime transport is global and is accepted regardless of the
+# selected channel. Continue follows Start; Stop halts the drone.
+midi FA 00 00
+wait 30
+expect running 1
+midi FC 00 00
+wait 30
+expect running 0
+
 # The reusable FX shell is intentionally minimal: FX opens it, HOME exits,
 # PLAY controls transport, SEL cycles the registered effect, and K1-K4 route
 # to Bit Crusher parameters.

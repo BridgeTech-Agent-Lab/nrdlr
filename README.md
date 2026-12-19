@@ -64,6 +64,7 @@ because field modulation is a continuous morph.
 | OCT− / OCT+ | Parts down / up (1–8), including on MIDI and FX pages |
 | MIDI CC 20–26 | Field, trig, shape, spread, motion, root, and trig variation |
 | PLAY/STOP | Start / stop |
+| MIDI realtime Start / Continue / Stop | Start / continue / stop |
 | SAVE | Hold / release parameter updates |
 | HOME | Reset defaults |
 | FX | Open FX page |

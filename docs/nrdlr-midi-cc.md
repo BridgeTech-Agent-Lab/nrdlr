@@ -16,6 +16,9 @@ with MIDI controllers and sequencers.
   redefine General MIDI controller meanings globally.
 - CC 120–127 remain reserved for MIDI channel-mode behavior and panic-related
   handling; NRDLR does not use them as parameter controls.
+- MIDI realtime Start, Continue, and Stop are handled as global transport
+  messages, before channel filtering. They start, continue, or stop the drone
+  and are not part of the CC parameter map.
 
 ## Main mathematical-field parameters
 
@@ -87,7 +90,7 @@ The following functions currently have no NRDLR MIDI CC assignment:
 - Parts count.
 - Stereo Width. This is intentionally a local GLO-page control for now; CC
   routing can be added later if external stereo automation proves useful.
-- PLAY/STOP transport and panic.
+- PLAY/STOP and MIDI realtime transport, plus panic.
 - MIDI channel selection.
 - Page selection and navigation.
 

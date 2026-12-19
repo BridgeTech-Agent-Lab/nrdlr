@@ -968,6 +968,17 @@ static void drain_midi(void)
         (void)port;
         if (!fm_midi_decode_packet(packet, &message))
             continue;
+        /* MIDI realtime transport is global, not channelized. Handle it
+         * before the channel filter so a sequencer can start or stop the
+         * drone regardless of the selected MIDI channel. */
+        if (fm_midi_is_start(&message) || fm_midi_is_continue(&message)) {
+            voice.running = 1u;
+            continue;
+        }
+        if (fm_midi_is_stop(&message)) {
+            voice.running = 0u;
+            continue;
+        }
         if (fm_midi_is_panic(&message)) {
             nrldlr_panic();
             continue;
@@ -1234,7 +1245,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     int source_active;
     drain_midi();
     source_active = gate_source_active();
-    if (voice.running || source_active)
+    if (voice.running)
         voice.elapsed_samples += n;
 
     for (uint32_t i = 0; i < n; ++i) {
@@ -1308,8 +1319,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     mixed_right /= (int32_t)render_parts;
                 }
             }
-            voice.position_phase += q16_product_div_sample(motion, warp);
-            voice.position_phase &= 0xFFFFFFFFu;
+            if (voice.running) {
+                voice.position_phase += q16_product_div_sample(motion, warp);
+                voice.position_phase &= 0xFFFFFFFFu;
+            }
             if (!gate_open()) {
                 mixed = 0;
                 mixed_left = 0;
@@ -2011,9 +2024,11 @@ static void draw_ui(void)
         signature = fm_display_signature_mix(
             signature, (uint32_t)fm_fx_shell_value(&voice.fx, parameter));
     signature = fm_display_signature_mix(signature, voice.parts);
-    for (uint32_t index = 0; index < NRDLR_LFO_COUNT; ++index)
-        signature = fm_display_signature_mix(
-            signature, (uint32_t)voice.lfo_values[index]);
+    if (voice.running) {
+        for (uint32_t index = 0; index < NRDLR_LFO_COUNT; ++index)
+            signature = fm_display_signature_mix(
+                signature, (uint32_t)voice.lfo_values[index]);
+    }
     for (uint32_t role = 0; role < NRDLR_CONTROL_COUNT; ++role)
         signature = fm_display_signature_mix(signature,
                                              (uint32_t)voice.encoder_values[role]);
