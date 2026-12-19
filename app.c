@@ -1465,6 +1465,7 @@ static void draw_developer_page(void)
 static void draw_lfo_page(void)
 {
     static const char *const destination[] = {"FIELD", "MOTION", "SPREAD"};
+    static const char *const page_number[] = {"1/3", "2/3", "3/3"};
     uint32_t index = voice.lfo_page - 1u;
     const FmLfoControl *control = &voice.lfo_controls[index];
     char value[16];
@@ -1474,7 +1475,7 @@ static void draw_lfo_page(void)
     cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
     cv_text(28, 28, &FONT_B, "LFO", NRDLR_LIME_COLOR);
     cv_text(82, 28, &FONT_B, destination[index], NRDLR_LIME_COLOR);
-    cv_text(176, 28, &FONT_XS, "LFO CYCLE", NRDLR_LABEL_COLOR);
+    cv_text(188, 28, &FONT_XS, page_number[index], NRDLR_LABEL_COLOR);
     cv_text(28, 58, &FONT_XS, "ACTIVE", NRDLR_LABEL_COLOR);
     cv_text(82, 58, &FONT_B, control->enabled ? "ON" : "OFF",
             control->enabled ? NRDLR_LIME_COLOR : NRDLR_LABEL_COLOR);

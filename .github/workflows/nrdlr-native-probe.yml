@@ -312,6 +312,7 @@ jobs:
           grep -Fq 'FmLfoBank lfos' nrdlr/app.c
           grep -Fq 'lfo_page' nrdlr/app.c
           grep -Fq 'draw_lfo_page' nrdlr/app.c
+          grep -Fq 'page_number[] = {"1/3", "2/3", "3/3"}' nrdlr/app.c
           grep -Fq 'fm_lfo_control_set_enabled' nrdlr/app.c
           grep -Fq 'voice.running = !voice.running' nrdlr/app.c
           grep -Fq 'configure_lfos' nrdlr/app.c
