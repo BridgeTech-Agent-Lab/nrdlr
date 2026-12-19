@@ -1400,16 +1400,60 @@ static void draw_nr_field_graph(void)
     cv_text(126, 70, &FONT_XS, "Z", NRDLR_LIME_COLOR);
 }
 
-static void nrdlr_indicator_text(void *context, int32_t x, int32_t y,
-                                  const char *text, FmRenderStyle style)
+static void nrdlr_render_begin(void *context)
 {
     (void)context;
-    (void)style;
-    cv_text(x, y, &FONT_XS, text, NRDLR_LABEL_COLOR);
+    cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, C_BLACK);
 }
 
-static const FmStandardRenderOps nrdlr_indicator_ops = {
-    0, nrdlr_indicator_text, 0, 0, 0
+static void nrdlr_render_text(void *context, int32_t x, int32_t y,
+                               const char *text, FmRenderStyle style)
+{
+    int color;
+
+    (void)context;
+    switch (style) {
+    case FM_RENDER_TITLE:
+    case FM_RENDER_HEADING:
+    case FM_RENDER_VALUE:
+    case FM_RENDER_SMALL_VALUE:
+        color = NRDLR_LIME_COLOR;
+        break;
+    case FM_RENDER_UNIT:
+        color = C_WHITE;
+        break;
+    case FM_RENDER_DIM:
+    case FM_RENDER_LABEL:
+    case FM_RENDER_HELP:
+    default:
+        color = NRDLR_LABEL_COLOR;
+        break;
+    }
+    cv_text(x, y, &FONT_XS, text, color);
+}
+
+static void nrdlr_render_rect(void *context, int32_t x, int32_t y,
+                               int32_t width, int32_t height,
+                               FmRenderStyle style)
+{
+    (void)context;
+    cv_rect(x, y, width, height,
+            style == FM_RENDER_BAR_VALUE ? NRDLR_ORANGE_COLOR
+                                          : NRDLR_GRID_COLOR);
+}
+
+static void nrdlr_render_end(void *context)
+{
+    (void)context;
+    cv_blit(0, 0);
+}
+
+static const FmStandardRenderOps nrdlr_render_ops = {
+    nrdlr_render_begin,
+    nrdlr_render_text,
+    nrdlr_render_rect,
+    nrdlr_render_end,
+    0
 };
 
 static void nrdlr_page_strings(char *number, char *count)
@@ -1428,33 +1472,78 @@ static void nrdlr_page_strings(char *number, char *count)
 
 static void draw_midi_page(void)
 {
-    char value[16];
+    char channel[16], cc_number[16], cc_value[16];
+    const char *last_cc_number = "--";
+    const char *last_cc_value = "--";
 
-    cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, C_BLACK);
-    cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
-    cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
-    cv_text(28, 28, &FONT_B, "MIDI IN", NRDLR_LIME_COLOR);
-    cv_text(184, 28, &FONT_XS, "GLO IN", NRDLR_LABEL_COLOR);
-    cv_text(28, 64, &FONT_XS, "CHANNEL", NRDLR_LABEL_COLOR);
-    int_text(voice.midi_channel, value);
-    cv_text(28, 84, &FONT_M, value, NRDLR_LIME_COLOR);
-    cv_text(68, 84, &FONT_XS, "1-16", NRDLR_LABEL_COLOR);
-    cv_text(28, 124, &FONT_XS, "CC MONITOR", NRDLR_LABEL_COLOR);
+    int_text(voice.midi_channel, channel);
     if (voice.cc_seen) {
-        cv_text(28, 144, &FONT_B, "CC", NRDLR_LIME_COLOR);
-        int_text(voice.cc_number, value);
-        cv_text(58, 144, &FONT_B, value, NRDLR_LIME_COLOR);
-        cv_text(100, 144, &FONT_XS, "VALUE", NRDLR_LABEL_COLOR);
-        int_text(voice.cc_value, value);
-        cv_text(142, 144, &FONT_B, value, NRDLR_LIME_COLOR);
-    } else {
-        cv_text(28, 144, &FONT_B, "--", NRDLR_LABEL_COLOR);
-        cv_text(58, 144, &FONT_XS, "NO CC RECEIVED", NRDLR_LABEL_COLOR);
+        int_text(voice.cc_number, cc_number);
+        int_text(voice.cc_value, cc_value);
+        last_cc_number = cc_number;
+        last_cc_value = cc_value;
     }
-    cv_text(28, 184, &FONT_XS, "K1 MIDI CHANNEL 1-16", NRDLR_LABEL_COLOR);
-    cv_text(28, 202, &FONT_XS, "CC ROUTING RESERVED", NRDLR_LABEL_COLOR);
-    cv_text(172, 194, &FONT_XS, "HOME EXIT", NRDLR_LABEL_COLOR);
-    cv_blit(0, 0);
+    FmMidiRenderModel model = {
+        .page = FM_RENDER_MIDI_MONITOR,
+        .tempo = "--",
+        .channel = channel,
+        .clock = "INTERNAL",
+        .rate = "--",
+        .arp_type = "--",
+        .last_cc_number = last_cc_number,
+        .last_cc_value = last_cc_value,
+        .gate = gate_source_active() ? "ACTIVE" : "IDLE",
+        .note = "--"
+    };
+    fm_standard_render_midi(&nrdlr_render_ops, &model);
+}
+
+static void draw_fx_page(void)
+{
+    const FmFxDescriptor *effect = fm_fx_shell_selected(&voice.fx);
+    char formatted[FM_FX_PARAMETER_COUNT][16];
+    char selected[16];
+    const char *parameter_values[FM_FX_PARAMETER_COUNT];
+    uint8_t parameter_bars[FM_FX_PARAMETER_COUNT];
+
+    for (uint32_t parameter = 0; parameter < FM_FX_PARAMETER_COUNT;
+         ++parameter) {
+        const FmControlDescriptor *control = effect &&
+                parameter < effect->parameter_count
+            ? &effect->parameters[parameter] : 0;
+        int32_t value = fm_fx_shell_value(&voice.fx, parameter);
+        if (control) {
+            int32_t range = control->maximum - control->minimum;
+            int32_t bar = range > 0
+                ? (value - control->minimum) * 40 / range : 0;
+            if (bar < 0)
+                bar = 0;
+            if (bar > 40)
+                bar = 40;
+            parameter_bars[parameter] = (uint8_t)bar;
+            int_text(value, formatted[parameter]);
+            parameter_values[parameter] = formatted[parameter];
+        } else {
+            parameter_bars[parameter] = 0u;
+            parameter_values[parameter] = "--";
+        }
+    }
+    int_text((int32_t)voice.fx.selected + 1, selected);
+    FmFxRenderModel model = {
+        .effect = effect,
+        .selected = voice.fx.selected,
+        .selected_label = selected,
+        .enabled = fm_fx_shell_enabled(&voice.fx) ? "ON" : "OFF",
+        .parameter_values = {
+            parameter_values[0], parameter_values[1], parameter_values[2],
+            parameter_values[3]
+        },
+        .parameter_bars = {
+            parameter_bars[0], parameter_bars[1], parameter_bars[2],
+            parameter_bars[3]
+        }
+    };
+    fm_standard_render_fx(&nrdlr_render_ops, &model);
 }
 
 static void draw_credits_page(void)
@@ -1666,41 +1755,7 @@ static void draw_ui(void)
         return;
     }
     if (voice.fx.active) {
-        const FmFxDescriptor *effect = fm_fx_shell_selected(&voice.fx);
-        static const int32_t parameter_x[] = {8, 68, 128, 188};
-        cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
-        cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
-        cv_text(28, 28, &FONT_B, "FX", NRDLR_LIME_COLOR);
-        cv_text(184, 28, &FONT_XS, "HOME EXIT", NRDLR_LABEL_COLOR);
-        if (effect)
-            cv_text(28, 55, &FONT_M, effect->name, NRDLR_LIME_COLOR);
-        cv_text(28, 78, &FONT_XS,
-                fm_fx_shell_enabled(&voice.fx) ? "ON" : "OFF",
-                fm_fx_shell_enabled(&voice.fx) ? NRDLR_LIME_COLOR
-                                                : NRDLR_LABEL_COLOR);
-        cv_text(68, 78, &FONT_XS, "SELECT ON/OFF  SEL CYCLES",
-                NRDLR_LABEL_COLOR);
-        for (uint32_t parameter = 0; parameter < FM_FX_PARAMETER_COUNT;
-             ++parameter) {
-            int32_t x = parameter_x[parameter];
-            const char *name = effect &&
-                    parameter < effect->parameter_count
-                ? effect->parameters[parameter].name : "--";
-            int32_t parameter_value = fm_fx_shell_value(&voice.fx, parameter);
-            const FmControlDescriptor *control = effect &&
-                    parameter < effect->parameter_count
-                ? &effect->parameters[parameter] : 0;
-            int32_t bar_width = control && control->maximum > control->minimum
-                ? (parameter_value - control->minimum) * 40 /
-                  (control->maximum - control->minimum) : 0;
-            cv_text(x, 132, &FONT_XS, name, NRDLR_LABEL_COLOR);
-            int_text(parameter_value, value);
-            cv_text(x, 148, &FONT_B, value, NRDLR_LIME_COLOR);
-            cv_rect(x, 180, 40, 3, NRDLR_GRID_COLOR);
-            cv_rect(x, 180, bar_width, 3, NRDLR_ORANGE_COLOR);
-        }
-        cv_text(28, 218, &FONT_XS, "K1-K4 PARAMETERS", NRDLR_LABEL_COLOR);
-        cv_blit(0, 0);
+        draw_fx_page();
         return;
     }
     cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);

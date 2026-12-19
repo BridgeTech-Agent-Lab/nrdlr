@@ -296,6 +296,9 @@ jobs:
           grep -Fq 'BIT CRUSH' nrdlr/app.c
           grep -Fq 'draw_credits_page' nrdlr/app.c
           grep -Fq 'draw_midi_page' nrdlr/app.c
+          grep -Fq 'fm_standard_render_midi' nrdlr/app.c
+          grep -Fq 'fm_standard_render_fx' nrdlr/app.c
+          grep -Fq 'static void draw_fx_page' nrdlr/app.c
           grep -Fq 'MADE BY' nrdlr/app.c
           grep -Fq 'voice.credits_page' nrdlr/app.c
           grep -Fq 'voice.midi_page' nrdlr/app.c
