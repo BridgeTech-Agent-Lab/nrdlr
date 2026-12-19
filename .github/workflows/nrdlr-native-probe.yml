@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 60
     env:
       FM1_BASE_REF: 4860f8cd8ae671a8f69cccf279fbc1c2dc475680
-      FOUNDATION_SNAPSHOT_REF: 7934c95d48c93f02584511b73d013eef8cb67407
+      FOUNDATION_SNAPSHOT_REF: 6cc4a0e14aa5af5bf107dcfecc944b78607a0bc8
       NRDLR_ID_PREFIX: FM-1_7267
 
     steps:
@@ -148,6 +148,8 @@ jobs:
           /tmp/nrdlr-cc-test
           cc -std=c99 -Wall -Wextra -Werror -Iproject project/framework/persistence_test.c -o /tmp/nrdlr-persistence-test
           /tmp/nrdlr-persistence-test
+          cc -std=c99 -Wall -Wextra -Werror -Iproject project/framework/lfo_test.c -o /tmp/nrdlr-lfo-test
+          /tmp/nrdlr-lfo-test
 
       - name: Overlay NRDLR and Foundation services
         shell: bash
@@ -174,6 +176,7 @@ jobs:
           cp project/framework/midi.h fm1-base/nrdlr/framework/midi.h
           cp project/framework/cc.h fm1-base/nrdlr/framework/cc.h
           cp project/framework/persistence.h fm1-base/nrdlr/framework/persistence.h
+          cp project/framework/lfo.h fm1-base/nrdlr/framework/lfo.h
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -293,6 +296,8 @@ jobs:
           grep -Fq 'fm_midi_channel_allowed' nrdlr/app.c
           grep -Fq 'voice.cc_seen' nrdlr/app.c
           grep -Fq 'fm_midi_cc_route_value' nrdlr/framework/cc.h
+          grep -Fq 'FM_LFO_MAX = 16u' nrdlr/framework/lfo.h
+          grep -Fq 'fm_lfo_sample' nrdlr/framework/lfo.h
           grep -Fq '#include "touch.h"' nrdlr/app.c
           grep -Fq '#include "build_id.h"' nrdlr/app.c
           grep -Fq '#include "identity.h"' nrdlr/app.c
@@ -334,6 +339,7 @@ jobs:
           grep -Fq 'expect fx_enabled 1' nrdlr/tests/basic.txt
           test -s nrdlr/framework/fx.h
           test -s nrdlr/framework/cc.h
+          test -s nrdlr/framework/lfo.h
           grep -Fq 'fm_gesture_update' nrdlr/app.c
           grep -Fq 'plat_lights(bright_buttons, midi_keys' nrdlr/app.c
           grep -Fq 'LED_PLAY_GREEN' nrdlr/app.c
@@ -404,6 +410,7 @@ jobs:
               f"host_extreme_pcm_bytes {len(extreme_frames)}\n"
               "native_fm1_base_packaging true\n"
               "nrdlr_drone_application true\n"
+              "nrdlr_lfo_service_snapshot true\n"
               "nrdlr_moving_mathematical_field true\n"
               "nrdlr_phase_accumulator_parts true\n"
               "nrdlr_bounded_tangent true\n"
