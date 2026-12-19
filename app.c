@@ -13,6 +13,8 @@
 #include "framework/lfo.h"
 #include "framework/lfo_control.h"
 #include "framework/midi.h"
+#include "framework/page.h"
+#include "framework/render.h"
 #include "identity.h"
 #include "version.h"
 #include "touch.h"
@@ -83,6 +85,7 @@ typedef struct {
     uint8_t cc_number;
     uint8_t cc_value;
     uint32_t touch_keys;
+    FmPageController pages;
     uint8_t midi_notes[128];
     FmGestureRouter gestures;
     FmEncoderAcceleration acceleration[NRDLR_CONTROL_COUNT];
@@ -108,6 +111,74 @@ static const FmControlDescriptor nrdlr_controls[NRDLR_CONTROL_COUNT] = {
     {5, "K3", "root", 0, 127, 68, FM_CONTROL_EDITABLE},
     {6, "K4", "variation", 0, 127, 30, FM_CONTROL_EDITABLE},
 };
+
+enum {
+    NRDLR_PAGE_MIDI = 1u,
+    NRDLR_PAGE_FX = 2u,
+    NRDLR_PAGE_LFO_1 = 3u,
+    NRDLR_PAGE_LFO_2 = 4u,
+    NRDLR_PAGE_LFO_3 = 5u,
+    NRDLR_PAGE_FAMILY_MIDI = 1u,
+    NRDLR_PAGE_FAMILY_FX = 2u,
+    NRDLR_PAGE_FAMILY_LFO = 3u,
+    NRDLR_PAGE_PERFORMANCE = (1u << B_OCTDN) | (1u << B_OCTUP),
+};
+
+static const FmPageDescriptor nrdlr_pages[] = {
+    {NRDLR_PAGE_MIDI, NRDLR_PAGE_FAMILY_MIDI, B_GLO, B_HOME,
+     FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
+    {NRDLR_PAGE_FX, NRDLR_PAGE_FAMILY_FX, B_FX, B_HOME,
+     FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
+    {NRDLR_PAGE_LFO_1, NRDLR_PAGE_FAMILY_LFO, B_LFO, B_HOME,
+     FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
+    {NRDLR_PAGE_LFO_2, NRDLR_PAGE_FAMILY_LFO, B_LFO, B_HOME,
+     FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
+    {NRDLR_PAGE_LFO_3, NRDLR_PAGE_FAMILY_LFO, B_LFO, B_HOME,
+     FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
+};
+
+enum { NRDLR_PAGE_DESCRIPTOR_COUNT = sizeof nrdlr_pages /
+                                      sizeof nrdlr_pages[0] };
+
+static void nrdlr_page_activate(uint8_t page)
+{
+    voice.midi_page = page == NRDLR_PAGE_MIDI;
+    voice.lfo_page = page >= NRDLR_PAGE_LFO_1 && page <= NRDLR_PAGE_LFO_3
+        ? (uint8_t)(page - NRDLR_PAGE_LFO_1 + 1u) : 0u;
+    if (page == NRDLR_PAGE_FX)
+        fm_fx_shell_enter(&voice.fx);
+    else
+        fm_fx_shell_exit(&voice.fx);
+    voice.pages.active_id = page;
+}
+
+static void nrdlr_page_exit(void)
+{
+    voice.midi_page = 0u;
+    voice.lfo_page = 0u;
+    fm_fx_shell_exit(&voice.fx);
+    fm_page_controller_exit(&voice.pages);
+}
+
+static void nrdlr_page_select(uint8_t button)
+{
+    uint8_t page = fm_page_controller_select(
+        &voice.pages, nrdlr_pages, NRDLR_PAGE_DESCRIPTOR_COUNT, button);
+    if (page != FM_PAGE_NONE)
+        nrdlr_page_activate(page);
+}
+
+static uint32_t nrdlr_page_number(void)
+{
+    return fm_page_controller_page_number(
+        &voice.pages, nrdlr_pages, NRDLR_PAGE_DESCRIPTOR_COUNT);
+}
+
+static uint32_t nrdlr_page_count(void)
+{
+    return fm_page_controller_page_count(
+        &voice.pages, nrdlr_pages, NRDLR_PAGE_DESCRIPTOR_COUNT);
+}
 
 static const FmControlDescriptor nrdlr_midi_channel_control = {
     500u, "MIDI CH", "channel", NRDLR_MIDI_CHANNEL_MIN,
@@ -743,62 +814,56 @@ static void drain_buttons(void)
     }
     if (voice.lfo_page) {
         if (events.short_press & (1u << B_HOME))
-            voice.lfo_page = 0u;
+            nrdlr_page_exit();
         else if (events.short_press & (1u << B_PLAY))
             voice.running = !voice.running;
         else if (events.pressed & (1u << B_LFO))
-            voice.lfo_page = (voice.lfo_page % NRDLR_LFO_COUNT) + 1u;
+            nrdlr_page_select(B_LFO);
         else if (events.pressed & (1u << B_GLO)) {
-            voice.lfo_page = 0u;
-            voice.midi_page = 1u;
+            nrdlr_page_select(B_GLO);
         } else if (events.pressed & (1u << B_FX)) {
-            voice.lfo_page = 0u;
-            fm_fx_shell_enter(&voice.fx);
+            nrdlr_page_select(B_FX);
         }
         adjust_parts(events.pressed);
         return;
     }
     if (voice.midi_page) {
         if (events.short_press & (1u << B_HOME))
-            voice.midi_page = 0u;
+            nrdlr_page_exit();
         else if (events.short_press & (1u << B_PLAY))
             voice.running = !voice.running;
         else if (events.pressed & (1u << B_FX)) {
-            voice.midi_page = 0u;
-            fm_fx_shell_enter(&voice.fx);
+            nrdlr_page_select(B_FX);
         } else if (events.pressed & (1u << B_LFO)) {
-            voice.midi_page = 0u;
-            voice.lfo_page = 1u;
+            nrdlr_page_select(B_LFO);
         }
         adjust_parts(events.pressed);
         return;
     }
     if (voice.fx.active) {
         if (events.short_press & (1u << B_HOME))
-            fm_fx_shell_exit(&voice.fx);
+            nrdlr_page_exit();
         else if (events.short_press & (1u << B_PLAY))
             voice.running = !voice.running;
         else if (events.pressed & (1u << B_GLO)) {
-            fm_fx_shell_exit(&voice.fx);
-            voice.midi_page = 1u;
+            nrdlr_page_select(B_GLO);
         } else if (events.pressed & (1u << B_LFO)) {
-            fm_fx_shell_exit(&voice.fx);
-            voice.lfo_page = 1u;
+            nrdlr_page_select(B_LFO);
         } else if (events.pressed & (1u << B_SEL))
             fm_fx_shell_cycle(&voice.fx);
         adjust_parts(events.pressed);
         return;
     }
     if (!voice.developer_ui && (events.pressed & (1u << B_GLO))) {
-        voice.midi_page = 1u;
+        nrdlr_page_select(B_GLO);
         return;
     }
     if (!voice.developer_ui && (events.pressed & (1u << B_FX))) {
-        fm_fx_shell_enter(&voice.fx);
+        nrdlr_page_select(B_FX);
         return;
     }
     if (!voice.developer_ui && (events.pressed & (1u << B_LFO))) {
-        voice.lfo_page = 1u;
+        nrdlr_page_select(B_LFO);
         return;
     }
     if (events.short_press & (1u << B_PLAY))
@@ -936,6 +1001,7 @@ void app_init(void)
     reset_parameters();
     configure_lfos();
     voice.midi_channel = NRDLR_MIDI_CHANNEL_MIN;
+    fm_page_controller_init(&voice.pages);
     voice.touch_keys = touch_keys();
     fm_fx_shell_init(&voice.fx);
     for (uint32_t index = 0; index < sizeof nrdlr_fx_descriptors /
@@ -1334,6 +1400,32 @@ static void draw_nr_field_graph(void)
     cv_text(126, 70, &FONT_XS, "Z", NRDLR_LIME_COLOR);
 }
 
+static void nrdlr_indicator_text(void *context, int32_t x, int32_t y,
+                                  const char *text, FmRenderStyle style)
+{
+    (void)context;
+    (void)style;
+    cv_text(x, y, &FONT_XS, text, NRDLR_LABEL_COLOR);
+}
+
+static const FmStandardRenderOps nrdlr_indicator_ops = {
+    0, nrdlr_indicator_text, 0, 0, 0
+};
+
+static void nrdlr_page_strings(char *number, char *count)
+{
+    uint32_t page_number = nrdlr_page_number();
+    uint32_t page_count = nrdlr_page_count();
+
+    if (page_count <= 1u) {
+        number[0] = 0;
+        count[0] = 0;
+        return;
+    }
+    int_text((int32_t)page_number, number);
+    int_text((int32_t)page_count, count);
+}
+
 static void draw_midi_page(void)
 {
     char value[16];
@@ -1465,17 +1557,18 @@ static void draw_developer_page(void)
 static void draw_lfo_page(void)
 {
     static const char *const destination[] = {"FIELD", "MOTION", "SPREAD"};
-    static const char *const page_number[] = {"1/3", "2/3", "3/3"};
     uint32_t index = voice.lfo_page - 1u;
     const FmLfoControl *control = &voice.lfo_controls[index];
-    char value[16];
+    char value[16], page_number[8], page_count[8];
 
     cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, C_BLACK);
     cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
     cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
     cv_text(28, 28, &FONT_B, "LFO", NRDLR_LIME_COLOR);
     cv_text(82, 28, &FONT_B, destination[index], NRDLR_LIME_COLOR);
-    cv_text(188, 28, &FONT_XS, page_number[index], NRDLR_LABEL_COLOR);
+    nrdlr_page_strings(page_number, page_count);
+    fm_standard_render_page_indicator(&nrdlr_indicator_ops, page_number,
+                                      page_count);
     cv_text(28, 58, &FONT_XS, "ACTIVE", NRDLR_LABEL_COLOR);
     cv_text(82, 58, &FONT_B, control->enabled ? "ON" : "OFF",
             control->enabled ? NRDLR_LIME_COLOR : NRDLR_LABEL_COLOR);
@@ -1712,6 +1805,8 @@ int app_expect(const char *what, int *got)
     else if (same_text(what, "credits_page")) *got = voice.credits_page;
     else if (same_text(what, "midi_page")) *got = voice.midi_page;
     else if (same_text(what, "lfo_page")) *got = voice.lfo_page;
+    else if (same_text(what, "page_number")) *got = (int)nrdlr_page_number();
+    else if (same_text(what, "page_count")) *got = (int)nrdlr_page_count();
     else if (same_text(what, "lfo1_enabled"))
         *got = voice.lfo_controls[NRDLR_LFO_FIELD].enabled;
     else if (same_text(what, "lfo2_enabled"))

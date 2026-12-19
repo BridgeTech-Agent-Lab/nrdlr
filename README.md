@@ -69,19 +69,20 @@ The canonical source repository is
 NRDLR is built against the pinned `charlesvestal/fm1-base` revision
 `4860f8cd8ae671a8f69cccf279fbc1c2dc475680` and is licensed under MPL-2.0.
 Its reusable framework snapshot is synchronized with FM-1 Foundation v1.0.4
-and the optional MIDI CC/LFO services at Foundation commit
-`3eaf75ec56624bd94816cb5db856488cee567271`. NRDLR-specific drone timing, FX
+and the optional MIDI CC/LFO/page services at Foundation commit
+`549c90fdc969e51080531aef29444e6c0baafdb0`. NRDLR-specific drone timing, FX
 behavior, gate policy, LFO destinations, and future CC mappings remain
 product-owned.
 
 The current LFO experiment provides three independently controlled slots for
 field morph, motion, and spread. Press LFO to enter and cycle the pages; the
-current page remains indicated by the lit LFO button, SELECT toggles that slot
-on or off, and PLAY exits. K1 controls rate, K2 depth, K3 waveform, and K4
-delay. All three LFOs boot OFF; the encoder values remain the base settings and
-enabled LFOs add bounded modulation in the audio path and matching display
-projection. The synchronized Foundation snapshot also provides normalized,
-delay-aware LFO controls. NRDLR's seven main parameters accept the documented
+current page number is rendered from the shared Foundation page-family
+descriptor, the LFO button remains lit, HOME exits, and SELECT toggles that
+slot on or off. K1 controls rate, K2 depth, K3 waveform, and K4 delay. All
+three LFOs boot OFF; the encoder values remain the base settings and enabled
+LFOs add bounded modulation in the audio path and matching display projection.
+The synchronized Foundation snapshot also provides normalized, delay-aware LFO
+controls and reusable page/renderer contracts. NRDLR's seven main parameters accept the documented
 CC 20–26 mappings; future LFO-specific CC mappings remain product-owned until
 listening tests are complete.
 

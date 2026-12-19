@@ -242,6 +242,8 @@ expect play_led_red 0
 tap LFO
 wait 30
 expect lfo_page 1
+expect page_number 1
+expect page_count 3
 expect lfo_led 1
 expect play_led_green 1
 expect play_led_red 0
@@ -261,10 +263,14 @@ expect lfo1_enabled 1
 tap LFO
 wait 30
 expect lfo_page 2
+expect page_number 2
+expect page_count 3
 expect lfo2_enabled 0
 tap LFO
 wait 30
 expect lfo_page 3
+expect page_number 3
+expect page_count 3
 expect lfo3_enabled 0
 tap LFO
 wait 30
