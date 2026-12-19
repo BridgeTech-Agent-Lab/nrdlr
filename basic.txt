@@ -206,6 +206,7 @@ expect trig 2
 key 0 down 100 0
 wait 100
 expect note -1
+expect running 1
 expect gate_sources 1
 expect gate_muted 0
 expect gate_open 1
@@ -213,7 +214,10 @@ key 0 up
 wait 50
 expect note -1
 expect gate_sources 0
-expect gate_open 0
+expect gate_open 1
+tap PLAY
+wait 50
+expect running 0
 
 midi 93 3C 64
 wait 30
