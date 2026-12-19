@@ -908,10 +908,7 @@ static void drain_buttons(void)
         else if (events.pressed & (1u << B_FX)) {
             nrdlr_page_select(B_FX);
         } else if (events.pressed & (1u << B_LFO)) {
-            /* FX has one especially useful LFO destination: jump straight
-             * to the Bit Crusher RATE page instead of cycling unrelated
-             * destinations first. */
-            nrdlr_page_activate(NRDLR_PAGE_LFO_8);
+            nrdlr_page_select(B_LFO);
         }
         adjust_parts(events.pressed);
         return;
@@ -924,7 +921,10 @@ static void drain_buttons(void)
         else if (events.pressed & (1u << B_GLO)) {
             nrdlr_page_select(B_GLO);
         } else if (events.pressed & (1u << B_LFO)) {
-            nrdlr_page_select(B_LFO);
+            /* FX has one especially useful LFO destination: jump straight
+             * to the Bit Crusher RATE page instead of cycling unrelated
+             * destinations first. */
+            nrdlr_page_activate(NRDLR_PAGE_LFO_8);
         } else if (events.pressed & (1u << B_SEL))
             fm_fx_shell_cycle(&voice.fx);
         adjust_parts(events.pressed);
