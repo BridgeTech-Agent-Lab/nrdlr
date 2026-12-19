@@ -198,7 +198,7 @@ tap PLAY
 wait 150
 expect running 1
 expect audio_active 1
-expect lfo_active 1
+expect lfo_active 0
 expect play_led_red 1
 expect play_led_green 0
 expect led_keys > 0
@@ -211,6 +211,33 @@ wait 100
 expect root 4324
 expect play_led_green 1
 expect play_led_red 0
+
+# The first three LFO destinations have dedicated short-page controls. They
+# boot disabled, SELECT toggles the current slot, LFO cycles destinations, and
+# PLAY exits the LFO pages.
+tap LFO
+wait 30
+expect lfo_page 1
+expect lfo_led 1
+expect play_led_red 1
+expect lfo1_enabled 0
+turn SELECT 1
+wait 30
+expect lfo1_enabled 1
+tap LFO
+wait 30
+expect lfo_page 2
+expect lfo2_enabled 0
+tap LFO
+wait 30
+expect lfo_page 3
+expect lfo3_enabled 0
+tap LFO
+wait 30
+expect lfo_page 1
+tap PLAY
+wait 30
+expect lfo_page 0
 
 # Every hidden field and trigonometric mode must be reachable.
 turn SELECT 1

@@ -11,6 +11,7 @@
 #include "framework/gesture.h"
 #include "framework/led.h"
 #include "framework/lfo.h"
+#include "framework/lfo_control.h"
 #include "framework/midi.h"
 #include "identity.h"
 #include "version.h"
@@ -73,6 +74,7 @@ typedef struct {
     uint8_t held;
     uint8_t credits_page;
     uint8_t midi_page;
+    uint8_t lfo_page;
     uint8_t midi_channel;
     uint8_t developer_ui;
     uint8_t developer_page;
@@ -86,6 +88,7 @@ typedef struct {
     FmEncoderAcceleration acceleration[NRDLR_CONTROL_COUNT];
     int32_t encoder_values[NRDLR_CONTROL_COUNT];
     FmLfoBank lfos;
+    FmLfoControl lfo_controls[NRDLR_LFO_COUNT];
     int32_t lfo_values[NRDLR_LFO_COUNT];
     FmFxShell fx;
     int32_t crusher_sample;
@@ -109,6 +112,17 @@ static const FmControlDescriptor nrdlr_controls[NRDLR_CONTROL_COUNT] = {
 static const FmControlDescriptor nrdlr_midi_channel_control = {
     500u, "MIDI CH", "channel", NRDLR_MIDI_CHANNEL_MIN,
     NRDLR_MIDI_CHANNEL_MAX, NRDLR_MIDI_CHANNEL_MIN, FM_CONTROL_EDITABLE
+};
+
+static const FmControlDescriptor nrdlr_lfo_7bit_control = {
+    600u, "LFO", "value", 0, 127, 0, FM_CONTROL_EDITABLE
+};
+static const FmControlDescriptor nrdlr_lfo_waveform_control = {
+    601u, "LFO WAVE", "waveform", FM_LFO_SINE, FM_LFO_SQUARE,
+    FM_LFO_SINE, FM_CONTROL_EDITABLE
+};
+static const char *const nrdlr_lfo_waveform_name[] = {
+    "SINE", "TRI", "SAW+", "SAW-", "SQUARE"
 };
 
 enum {
@@ -608,27 +622,22 @@ static void reset_parameters(void)
 
 static void configure_lfos(void)
 {
-    FmLfo *field;
-    FmLfo *motion;
-    FmLfo *spread;
+    static const uint8_t default_rate[] = {6u, 8u, 4u};
+    FmLfoControl *control;
 
     if (!fm_lfo_bank_init(&voice.lfos, NRDLR_SAMPLE_RATE, NRDLR_LFO_COUNT))
         return;
-    field = fm_lfo_bank_slot(&voice.lfos, NRDLR_LFO_FIELD);
-    motion = fm_lfo_bank_slot(&voice.lfos, NRDLR_LFO_MOTION);
-    spread = fm_lfo_bank_slot(&voice.lfos, NRDLR_LFO_SPREAD);
-    fm_lfo_set_rate_q16(field, 6554u);  /* 0.10 Hz */
-    fm_lfo_set_rate_q16(motion, 8519u);  /* 0.13 Hz */
-    fm_lfo_set_rate_q16(spread, 4588u);  /* 0.07 Hz */
-    fm_lfo_set_depth_q15(field, FM_LFO_Q15_MAX);
-    fm_lfo_set_depth_q15(motion, FM_LFO_Q15_MAX);
-    fm_lfo_set_depth_q15(spread, FM_LFO_Q15_MAX);
-    fm_lfo_set_waveform(field, FM_LFO_SINE);
-    fm_lfo_set_waveform(motion, FM_LFO_SINE);
-    fm_lfo_set_waveform(spread, FM_LFO_SINE);
-    fm_lfo_set_enabled(field, 1);
-    fm_lfo_set_enabled(motion, 1);
-    fm_lfo_set_enabled(spread, 1);
+    for (uint32_t index = 0; index < NRDLR_LFO_COUNT; ++index) {
+        control = &voice.lfo_controls[index];
+        fm_lfo_control_init(control, FM_LFO_RATE_MIN_Q16, 131072u);
+        control->rate = default_rate[index];
+        control->depth = 127u;
+        control->waveform = FM_LFO_SINE;
+        control->enabled = 0u;
+        control->retrigger_on_note = 0u;
+        fm_lfo_control_apply(control,
+                             fm_lfo_bank_slot(&voice.lfos, index));
+    }
 }
 
 static void nrldlr_panic(void)
@@ -732,12 +741,30 @@ static void drain_buttons(void)
             voice.credits_page = 0u;
         return;
     }
+    if (voice.lfo_page) {
+        if (events.short_press & (1u << B_PLAY))
+            voice.lfo_page = 0u;
+        else if (events.pressed & (1u << B_LFO))
+            voice.lfo_page = (voice.lfo_page % NRDLR_LFO_COUNT) + 1u;
+        else if (events.pressed & (1u << B_GLO)) {
+            voice.lfo_page = 0u;
+            voice.midi_page = 1u;
+        } else if (events.pressed & (1u << B_FX)) {
+            voice.lfo_page = 0u;
+            fm_fx_shell_enter(&voice.fx);
+        }
+        adjust_parts(events.pressed);
+        return;
+    }
     if (voice.midi_page) {
         if (events.short_press & (1u << B_PLAY))
             voice.midi_page = 0u;
         else if (events.pressed & (1u << B_FX)) {
             voice.midi_page = 0u;
             fm_fx_shell_enter(&voice.fx);
+        } else if (events.pressed & (1u << B_LFO)) {
+            voice.midi_page = 0u;
+            voice.lfo_page = 1u;
         }
         adjust_parts(events.pressed);
         return;
@@ -748,6 +775,9 @@ static void drain_buttons(void)
         else if (events.pressed & (1u << B_GLO)) {
             fm_fx_shell_exit(&voice.fx);
             voice.midi_page = 1u;
+        } else if (events.pressed & (1u << B_LFO)) {
+            fm_fx_shell_exit(&voice.fx);
+            voice.lfo_page = 1u;
         } else if (events.pressed & (1u << B_SEL))
             fm_fx_shell_cycle(&voice.fx);
         adjust_parts(events.pressed);
@@ -759,6 +789,10 @@ static void drain_buttons(void)
     }
     if (!voice.developer_ui && (events.pressed & (1u << B_FX))) {
         fm_fx_shell_enter(&voice.fx);
+        return;
+    }
+    if (!voice.developer_ui && (events.pressed & (1u << B_LFO))) {
+        voice.lfo_page = 1u;
         return;
     }
     if (events.short_press & (1u << B_PLAY))
@@ -778,6 +812,35 @@ static void drain_encoders(void)
 {
     if (voice.credits_page)
         return;
+    if (voice.lfo_page) {
+        uint32_t index = voice.lfo_page - 1u;
+        FmLfoControl *control = &voice.lfo_controls[index];
+        FmLfo *lfo = fm_lfo_bank_slot(&voice.lfos, index);
+        int32_t delta;
+        int32_t select_delta = fm_encoder_accelerated_delta(
+            &voice.acceleration[EN_SELECT], plat_enc(EN_SELECT));
+
+        if (select_delta)
+            fm_lfo_control_set_enabled(control, lfo, select_delta > 0);
+        delta = fm_encoder_accelerated_delta(
+            &voice.acceleration[EN_K1], plat_enc(EN_K1));
+        control->rate = (uint8_t)fm_control_clamp(
+            &nrdlr_lfo_7bit_control, (int32_t)control->rate + delta);
+        delta = fm_encoder_accelerated_delta(
+            &voice.acceleration[EN_K2], plat_enc(EN_K2));
+        control->depth = (uint8_t)fm_control_clamp(
+            &nrdlr_lfo_7bit_control, (int32_t)control->depth + delta);
+        delta = fm_encoder_accelerated_delta(
+            &voice.acceleration[EN_K3], plat_enc(EN_K3));
+        control->waveform = (uint8_t)fm_control_clamp(
+            &nrdlr_lfo_waveform_control, (int32_t)control->waveform + delta);
+        delta = fm_encoder_accelerated_delta(
+            &voice.acceleration[EN_K4], plat_enc(EN_K4));
+        control->delay = (uint8_t)fm_control_clamp(
+            &nrdlr_lfo_7bit_control, (int32_t)control->delay + delta);
+        fm_lfo_control_apply(control, lfo);
+        return;
+    }
     if (voice.midi_page) {
         int32_t delta = fm_encoder_accelerated_delta(
             &voice.acceleration[EN_K1], plat_enc(EN_K1));
@@ -830,6 +893,10 @@ static void update_lights(void)
         bright_buttons |= 1u << B_GLO;
         bright_buttons |= 1u << B_PLAY;
     }
+    if (voice.lfo_page) {
+        bright_buttons |= 1u << B_LFO;
+        bright_buttons |= 1u << B_PLAY;
+    }
     if (voice.credits_page)
         bright_buttons |= 1u << B_EDIT;
     if (voice.developer_ui) {
@@ -839,13 +906,14 @@ static void update_lights(void)
 
     /* Modal pages own their entry and exit indicators. HOME is deliberately
      * not a page indicator in NRDLR: PLAY is the sole page exit control. */
-    if (voice.fx.active || voice.midi_page)
+    if (voice.fx.active || voice.midi_page || voice.lfo_page)
         bright_buttons &= ~(1u << B_HOME);
 
     /* The regular PLAY bit is red; the extra bit selects PLAY's green LED.
      * Keep exactly one state bright so the transport status is unambiguous. */
     bright_buttons &= ~play_button;
-    bright_buttons |= voice.fx.active || voice.midi_page || voice.credits_page
+    bright_buttons |= voice.fx.active || voice.midi_page || voice.lfo_page ||
+        voice.credits_page
         ? play_button : (voice.running ? play_button : LED_PLAY_GREEN);
 
     voice.leds.bright_buttons = bright_buttons;
@@ -1393,6 +1461,43 @@ static void draw_developer_page(void)
     cv_blit(0, 0);
 }
 
+static void draw_lfo_page(void)
+{
+    static const char *const destination[] = {"FIELD", "MOTION", "SPREAD"};
+    uint32_t index = voice.lfo_page - 1u;
+    const FmLfoControl *control = &voice.lfo_controls[index];
+    char value[16];
+
+    cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, C_BLACK);
+    cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
+    cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
+    cv_text(28, 28, &FONT_B, "LFO", NRDLR_LIME_COLOR);
+    cv_text(82, 28, &FONT_B, destination[index], NRDLR_LIME_COLOR);
+    cv_text(176, 28, &FONT_XS, "LFO CYCLE", NRDLR_LABEL_COLOR);
+    cv_text(28, 58, &FONT_XS, "ACTIVE", NRDLR_LABEL_COLOR);
+    cv_text(82, 58, &FONT_B, control->enabled ? "ON" : "OFF",
+            control->enabled ? NRDLR_LIME_COLOR : NRDLR_LABEL_COLOR);
+    cv_text(136, 58, &FONT_XS, "SELECT ON/OFF", NRDLR_LABEL_COLOR);
+    cv_text(28, 94, &FONT_XS, "RATE", NRDLR_LABEL_COLOR);
+    int_text(control->rate, value);
+    cv_text(28, 112, &FONT_B, value, NRDLR_LIME_COLOR);
+    cv_text(28, 142, &FONT_XS, "DEPTH", NRDLR_LABEL_COLOR);
+    int_text(control->depth, value);
+    cv_text(28, 160, &FONT_B, value, NRDLR_LIME_COLOR);
+    cv_text(100, 142, &FONT_XS, "WAVE", NRDLR_LABEL_COLOR);
+    cv_text(100, 160, &FONT_B,
+            control->waveform <= FM_LFO_SQUARE
+                ? nrdlr_lfo_waveform_name[control->waveform] : "?",
+            NRDLR_LIME_COLOR);
+    cv_text(166, 142, &FONT_XS, "DELAY", NRDLR_LABEL_COLOR);
+    int_text((int32_t)fm_lfo_control_delay_ms(control), value);
+    cv_text(166, 160, &FONT_B, value, NRDLR_LIME_COLOR);
+    cv_text(28, 194, &FONT_XS, "K1 RATE  K2 DEPTH", NRDLR_LABEL_COLOR);
+    cv_text(28, 212, &FONT_XS, "K3 WAVE  K4 DELAY", NRDLR_LABEL_COLOR);
+    cv_text(178, 212, &FONT_XS, "PLAY EXIT", NRDLR_LABEL_COLOR);
+    cv_blit(0, 0);
+}
+
 static void draw_ui(void)
 {
     char value[16];
@@ -1407,6 +1512,7 @@ static void draw_ui(void)
     signature = fm_display_signature_mix(signature, voice.running);
     signature = fm_display_signature_mix(signature, voice.credits_page);
     signature = fm_display_signature_mix(signature, voice.midi_page);
+    signature = fm_display_signature_mix(signature, voice.lfo_page);
     signature = fm_display_signature_mix(signature, voice.developer_ui);
     signature = fm_display_signature_mix(signature, voice.developer_page);
     signature = fm_display_signature_mix(signature, gate_source_active());
@@ -1414,6 +1520,18 @@ static void draw_ui(void)
     signature = fm_display_signature_mix(signature, voice.cc_seen);
     signature = fm_display_signature_mix(signature, voice.cc_number);
     signature = fm_display_signature_mix(signature, voice.cc_value);
+    for (uint32_t index = 0; index < NRDLR_LFO_COUNT; ++index) {
+        signature = fm_display_signature_mix(
+            signature, voice.lfo_controls[index].rate);
+        signature = fm_display_signature_mix(
+            signature, voice.lfo_controls[index].depth);
+        signature = fm_display_signature_mix(
+            signature, voice.lfo_controls[index].delay);
+        signature = fm_display_signature_mix(
+            signature, voice.lfo_controls[index].waveform);
+        signature = fm_display_signature_mix(
+            signature, voice.lfo_controls[index].enabled);
+    }
     signature = fm_display_signature_mix(signature, voice.fx.active);
     signature = fm_display_signature_mix(signature, voice.fx.selected);
     signature = fm_display_signature_mix(signature,
@@ -1446,6 +1564,10 @@ static void draw_ui(void)
     }
     if (voice.midi_page) {
         draw_midi_page();
+        return;
+    }
+    if (voice.lfo_page) {
+        draw_lfo_page();
         return;
     }
     if (voice.fx.active) {
@@ -1587,6 +1709,22 @@ int app_expect(const char *what, int *got)
         *got = gate_open();
     else if (same_text(what, "credits_page")) *got = voice.credits_page;
     else if (same_text(what, "midi_page")) *got = voice.midi_page;
+    else if (same_text(what, "lfo_page")) *got = voice.lfo_page;
+    else if (same_text(what, "lfo1_enabled"))
+        *got = voice.lfo_controls[NRDLR_LFO_FIELD].enabled;
+    else if (same_text(what, "lfo2_enabled"))
+        *got = voice.lfo_controls[NRDLR_LFO_MOTION].enabled;
+    else if (same_text(what, "lfo3_enabled"))
+        *got = voice.lfo_controls[NRDLR_LFO_SPREAD].enabled;
+    else if (same_text(what, "lfo_rate"))
+        *got = voice.lfo_page
+            ? voice.lfo_controls[voice.lfo_page - 1u].rate : -1;
+    else if (same_text(what, "lfo_depth"))
+        *got = voice.lfo_page
+            ? voice.lfo_controls[voice.lfo_page - 1u].depth : -1;
+    else if (same_text(what, "lfo_delay"))
+        *got = voice.lfo_page
+            ? voice.lfo_controls[voice.lfo_page - 1u].delay : -1;
     else if (same_text(what, "midi_channel")) *got = voice.midi_channel;
     else if (same_text(what, "cc_seen")) *got = voice.cc_seen;
     else if (same_text(what, "cc_number")) *got = voice.cc_number;
@@ -1604,6 +1742,8 @@ int app_expect(const char *what, int *got)
         *got = (voice.leds.bright_buttons & (1u << B_FX)) != 0u;
     else if (same_text(what, "glo_led"))
         *got = (voice.leds.bright_buttons & (1u << B_GLO)) != 0u;
+    else if (same_text(what, "lfo_led"))
+        *got = (voice.leds.bright_buttons & (1u << B_LFO)) != 0u;
     else if (same_text(what, "home_led"))
         *got = (voice.leds.bright_buttons & (1u << B_HOME)) != 0u;
     else if (same_text(what, "fx_page")) *got = voice.fx.active;
