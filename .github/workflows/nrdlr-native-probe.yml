@@ -353,8 +353,8 @@ jobs:
           grep -Fq 'midi 93 3C 64' nrdlr/tests/basic.txt
           grep -Fq 'static void adjust_parts' nrdlr/app.c
           grep -Fq 'adjust_parts(events.pressed)' nrdlr/app.c
-          grep -Fq 'PLAY EXIT' nrdlr/app.c
-          grep -Fq 'events.short_press & (1u << B_PLAY)' nrdlr/app.c
+          grep -Fq 'HOME EXIT' nrdlr/app.c
+          grep -Fq 'events.short_press & (1u << B_HOME)' nrdlr/app.c
           grep -Fq 'expect fx_page 1' nrdlr/tests/basic.txt
           grep -Fq 'expect credits_page 1' nrdlr/tests/basic.txt
           grep -Fq 'expect midi_page 1' nrdlr/tests/basic.txt

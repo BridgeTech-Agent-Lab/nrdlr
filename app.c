@@ -737,12 +737,12 @@ static void drain_buttons(void)
     if (voice.developer_ui && (events.pressed & (1u << B_SEL)))
         voice.developer_page ^= 1u;
     if (voice.credits_page) {
-        if (events.short_press & (1u << B_PLAY))
+        if (events.short_press & (1u << B_HOME))
             voice.credits_page = 0u;
         return;
     }
     if (voice.lfo_page) {
-        if (events.short_press & (1u << B_PLAY))
+        if (events.short_press & (1u << B_HOME))
             voice.lfo_page = 0u;
         else if (events.pressed & (1u << B_LFO))
             voice.lfo_page = (voice.lfo_page % NRDLR_LFO_COUNT) + 1u;
@@ -757,7 +757,7 @@ static void drain_buttons(void)
         return;
     }
     if (voice.midi_page) {
-        if (events.short_press & (1u << B_PLAY))
+        if (events.short_press & (1u << B_HOME))
             voice.midi_page = 0u;
         else if (events.pressed & (1u << B_FX)) {
             voice.midi_page = 0u;
@@ -770,7 +770,7 @@ static void drain_buttons(void)
         return;
     }
     if (voice.fx.active) {
-        if (events.short_press & (1u << B_PLAY))
+        if (events.short_press & (1u << B_HOME))
             fm_fx_shell_exit(&voice.fx);
         else if (events.pressed & (1u << B_GLO)) {
             fm_fx_shell_exit(&voice.fx);
@@ -887,34 +887,29 @@ static void update_lights(void)
 
     if (voice.fx.active) {
         bright_buttons |= 1u << B_FX;
-        bright_buttons |= 1u << B_PLAY;
+        bright_buttons |= 1u << B_HOME;
     }
     if (voice.midi_page) {
         bright_buttons |= 1u << B_GLO;
-        bright_buttons |= 1u << B_PLAY;
+        bright_buttons |= 1u << B_HOME;
     }
     if (voice.lfo_page) {
         bright_buttons |= 1u << B_LFO;
-        bright_buttons |= 1u << B_PLAY;
+        bright_buttons |= 1u << B_HOME;
     }
-    if (voice.credits_page)
+    if (voice.credits_page) {
         bright_buttons |= 1u << B_EDIT;
+        bright_buttons |= 1u << B_HOME;
+    }
     if (voice.developer_ui) {
         bright_buttons |= 1u << B_EDIT;
         bright_buttons |= 1u << B_SEL;
     }
 
-    /* Modal pages own their entry and exit indicators. HOME is deliberately
-     * not a page indicator in NRDLR: PLAY is the sole page exit control. */
-    if (voice.fx.active || voice.midi_page || voice.lfo_page)
-        bright_buttons &= ~(1u << B_HOME);
-
-    /* The regular PLAY bit is red; the extra bit selects PLAY's green LED.
-     * Keep exactly one state bright so the transport status is unambiguous. */
+    /* Keep PLAY's LED tied to transport state, even while a page is active;
+     * HOME is the universal page exit and the page entry button remains lit. */
     bright_buttons &= ~play_button;
-    bright_buttons |= voice.fx.active || voice.midi_page || voice.lfo_page ||
-        voice.credits_page
-        ? play_button : (voice.running ? play_button : LED_PLAY_GREEN);
+    bright_buttons |= voice.running ? play_button : LED_PLAY_GREEN;
 
     voice.leds.bright_buttons = bright_buttons;
     voice.leds.dim_buttons = all_buttons & ~(bright_buttons & all_buttons);
@@ -1360,7 +1355,7 @@ static void draw_midi_page(void)
     }
     cv_text(28, 184, &FONT_XS, "K1 MIDI CHANNEL 1-16", NRDLR_LABEL_COLOR);
     cv_text(28, 202, &FONT_XS, "CC ROUTING RESERVED", NRDLR_LABEL_COLOR);
-    cv_text(172, 194, &FONT_XS, "PLAY EXIT", NRDLR_LABEL_COLOR);
+    cv_text(172, 194, &FONT_XS, "HOME EXIT", NRDLR_LABEL_COLOR);
     cv_blit(0, 0);
 }
 
@@ -1494,7 +1489,7 @@ static void draw_lfo_page(void)
     cv_text(166, 160, &FONT_B, value, NRDLR_LIME_COLOR);
     cv_text(28, 194, &FONT_XS, "K1 RATE  K2 DEPTH", NRDLR_LABEL_COLOR);
     cv_text(28, 212, &FONT_XS, "K3 WAVE  K4 DELAY", NRDLR_LABEL_COLOR);
-    cv_text(178, 212, &FONT_XS, "PLAY EXIT", NRDLR_LABEL_COLOR);
+    cv_text(178, 212, &FONT_XS, "HOME EXIT", NRDLR_LABEL_COLOR);
     cv_blit(0, 0);
 }
 
@@ -1576,7 +1571,7 @@ static void draw_ui(void)
         cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
         cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
         cv_text(28, 28, &FONT_B, "FX", NRDLR_LIME_COLOR);
-        cv_text(184, 28, &FONT_XS, "PLAY EXIT", NRDLR_LABEL_COLOR);
+        cv_text(184, 28, &FONT_XS, "HOME EXIT", NRDLR_LABEL_COLOR);
         if (effect)
             cv_text(28, 55, &FONT_M, effect->name, NRDLR_LIME_COLOR);
         cv_text(28, 78, &FONT_XS,

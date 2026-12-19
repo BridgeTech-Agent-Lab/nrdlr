@@ -17,9 +17,10 @@ expect play_led_green 1
 tap FX
 wait 30
 expect fx_page 1
-expect play_led_red 1
+expect play_led_green 1
+expect play_led_red 0
 expect fx_led 1
-expect home_led 0
+expect home_led 1
 expect fx_selected 0
 expect fx_enabled 0
 expect fx_param0 12
@@ -47,38 +48,42 @@ expect fx_enabled 1
 tap SEL
 wait 30
 expect fx_selected 0
-tap PLAY
+tap HOME
 wait 30
 expect fx_page 0
 
 # Short-page controls remain available from other short-page screens. The
-# page entry button stays lit, PLAY remains the sole exit, and HOME is not a
-# modal-page indicator.
+# page entry button stays lit, HOME is the universal exit, and PLAY remains
+# reserved for transport and panic.
 tap GLO
 wait 30
 expect midi_page 1
 expect glo_led 1
-expect play_led_red 1
-expect home_led 0
+expect play_led_green 1
+expect play_led_red 0
+expect home_led 1
 tap FX
 wait 30
 expect midi_page 0
 expect fx_page 1
 expect fx_led 1
-expect play_led_red 1
-tap PLAY
+expect play_led_green 1
+expect play_led_red 0
+expect home_led 1
+tap HOME
 wait 30
 expect fx_page 0
 
-# Foundation page contracts: EDIT opens Credits, GLO opens MIDI, and PLAY
-# exits both pages. MIDI CC values are monitored for future parameter routing.
+# Foundation page contracts: EDIT opens Credits, GLO opens MIDI, and HOME
+# exits every page. MIDI CC values are monitored for future parameter routing.
 press EDIT
 wait 1600
 expect credits_page 1
 tap EDIT
 wait 30
 expect credits_page 1
-tap PLAY
+expect home_led 1
+tap HOME
 wait 30
 expect credits_page 0
 tap GLO
@@ -123,7 +128,7 @@ expect trig_mix > 65000
 midi B0 14 00
 wait 30
 expect field 7
-tap PLAY
+tap HOME
 wait 30
 expect midi_page 0
 tap HOME
@@ -214,12 +219,14 @@ expect play_led_red 0
 
 # The first three LFO destinations have dedicated short-page controls. They
 # boot disabled, SELECT toggles the current slot, LFO cycles destinations, and
-# PLAY exits the LFO pages.
+# HOME exits the LFO pages.
 tap LFO
 wait 30
 expect lfo_page 1
 expect lfo_led 1
-expect play_led_red 1
+expect play_led_green 1
+expect play_led_red 0
+expect home_led 1
 expect lfo1_enabled 0
 turn SELECT 1
 wait 30
@@ -235,7 +242,7 @@ expect lfo3_enabled 0
 tap LFO
 wait 30
 expect lfo_page 1
-tap PLAY
+tap HOME
 wait 30
 expect lfo_page 0
 
