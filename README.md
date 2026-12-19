@@ -42,6 +42,13 @@ seconds on hardware.
 The release defaults are ARC, 4324 Hz, Shape 0, TAN, Motion 8, Spread 18,
 four parts, and Trig Variation 30.
 
+The main display uses a perimeter HUD around the animated field. It shows the
+field and trig function at the upper left, root frequency at the upper right,
+and an explicit `PARTS` count near the top center. The four unlabeled numeric
+values sit at fixed perimeter positions, clockwise from the upper left:
+Shape, Spread, Motion, and Trig Variation. Elapsed time is intentionally kept
+out of the performance display.
+
 | FM-1 control | NRDLR parameter |
 | --- | --- |
 | SELECT | Field (0–7) |

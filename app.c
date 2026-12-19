@@ -1957,8 +1957,13 @@ static void draw_lfo_page(void)
 
 static void draw_ui(void)
 {
-    char value[16];
     char line[48];
+    char root_value[16];
+    char parts_value[16];
+    char shape_value[16];
+    char spread_value[16];
+    char motion_value[16];
+    char variation_value[16];
     char *cursor;
     uint32_t signature = 2166136261u;
 
@@ -2039,35 +2044,29 @@ static void draw_ui(void)
     cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
     cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
 
-    cursor = line;
-    append_text(&cursor, field_names[voice.field]);
-    append_text(&cursor, " . ");
-    append_int(&cursor, voice.root);
-    append_text(&cursor, "HZ . ");
-    append_int(&cursor, voice.parts);
-    append_text(&cursor, "P");
-    cv_text(28, 28, &FONT_B, line, NRDLR_LIME_COLOR);
-    {
-        uint32_t tenths = (voice.elapsed_samples /
-                           (NRDLR_SAMPLE_RATE / 10u)) % 1000u;
-        int_text((int32_t)(tenths / 10u), value);
-        cursor = value;
-        while (*cursor)
-            ++cursor;
-        *cursor++ = '.';
-        *cursor++ = (char)('0' + tenths % 10u);
-        *cursor++ = 'S';
-        *cursor = 0;
-    }
-    cv_text(194, 28, &FONT_B, value, NRDLR_LABEL_COLOR);
+    int_text(voice.root, root_value);
+    int_text(voice.parts, parts_value);
+    int_text(voice.encoder_values[2], shape_value);
+    int_text(voice.encoder_values[3], spread_value);
+    int_text(voice.encoder_values[4], motion_value);
+    int_text(voice.encoder_values[6], variation_value);
 
+    /* The perimeter HUD leaves the mathematical field visually dominant.
+     * Numeric controls stay unlabeled by design: their fixed positions map
+     * clockwise to PRESET/Shape, K1/Spread, K2/Motion, and K4/Variation. */
+    cv_text(28, 28, &FONT_B, field_names[voice.field], NRDLR_LIME_COLOR);
+    cv_text(172, 28, &FONT_B, root_value, NRDLR_LIME_COLOR);
+    cv_text(211, 28, &FONT_XS, "HZ", NRDLR_LABEL_COLOR);
+    cv_text(28, 45, &FONT_XS, trig_names[voice.trig], NRDLR_LABEL_COLOR);
     cursor = line;
-    append_text(&cursor, ". ");
-    append_text(&cursor, trig_names[voice.trig]);
-    append_text(&cursor, " ");
-    append_int(&cursor, (voice.encoder_values[6] * 100) / 127);
-    append_text(&cursor, "%");
-    cv_text(28, 43, &FONT_B, line, NRDLR_LIME_COLOR);
+    append_text(&cursor, "PARTS ");
+    append_text(&cursor, parts_value);
+    cv_text(92, 45, &FONT_XS, line, NRDLR_LABEL_COLOR);
+
+    cv_text(24, 78, &FONT_B, shape_value, NRDLR_LIME_COLOR);
+    cv_text(198, 78, &FONT_B, spread_value, NRDLR_LIME_COLOR);
+    cv_text(24, 215, &FONT_B, motion_value, NRDLR_LIME_COLOR);
+    cv_text(198, 215, &FONT_B, variation_value, NRDLR_LIME_COLOR);
 
     draw_nr_field_graph();
     cv_blit(0, 0);
