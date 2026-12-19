@@ -295,12 +295,13 @@ static int32_t qmul(int32_t a, int32_t b)
     return (int32_t)(((int64_t)a * b) >> 16);
 }
 
-/* Equal-energy compensation for the averaged part mix. A table keeps the
- * audio callback free of square roots and target-dependent math. */
+/* Equal-energy compensation for the averaged part mix. Because the mixer
+ * already divides by parts, this table supplies sqrt(parts), producing the
+ * equivalent of sum / sqrt(parts) after the FX stage. */
 static int32_t part_compensation_q16(uint32_t parts)
 {
     static const int32_t gain_q16[NRDLR_PART_LIMIT] = {
-        65536, 46341, 37837, 32768, 29309, 26755, 24770, 23170
+        65536, 92682, 113512, 131072, 146542, 160509, 173401, 185364
     };
 
     if (parts < 1u)

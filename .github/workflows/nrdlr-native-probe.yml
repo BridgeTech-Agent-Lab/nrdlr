@@ -532,6 +532,7 @@ jobs:
               "hardware_flash_authorized false\n"
           )
           print(evidence.read_text())
+          PY
 
       - name: Assemble verified NRDLR handoff candidate
         if: success()
