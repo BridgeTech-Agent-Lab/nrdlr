@@ -94,6 +94,16 @@ int main(void)
     CHECK(fm_lfo_phase_increment(1000u, 65536u) < 5000000u);
     CHECK(fm_lfo_phase_increment(1000u, 65536u) < UINT32_MAX);
 
+    fm_lfo_init(&lfo, 1000u);
+    fm_lfo_set_waveform(&lfo, FM_LFO_SQUARE);
+    fm_lfo_set_delay_ms(&lfo, 2u);
+    fm_lfo_set_enabled(&lfo, 1);
+    fm_lfo_reset(&lfo);
+    CHECK(lfo.delay_samples == 2u);
+    CHECK(fm_lfo_sample(&lfo) == 0);
+    CHECK(fm_lfo_sample(&lfo) == 0);
+    CHECK(fm_lfo_sample(&lfo) == 32767);
+
     fm_lfo_set_enabled(&bank.slots[0], 1);
     fm_lfo_set_retrigger(&bank.slots[0], 1);
     bank.slots[0].phase_q32 = 123u;

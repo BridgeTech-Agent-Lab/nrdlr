@@ -68,15 +68,16 @@ NRDLR is built against the pinned `charlesvestal/fm1-base` revision
 `4860f8cd8ae671a8f69cccf279fbc1c2dc475680` and is licensed under MPL-2.0.
 Its reusable framework snapshot is synchronized with FM-1 Foundation v1.0.4
 and the optional MIDI CC/LFO services at Foundation commit
-`6cc4a0e14aa5af5bf107dcfecc944b78607a0bc8`. NRDLR-specific drone timing, FX
+`3eaf75ec56624bd94816cb5db856488cee567271`. NRDLR-specific drone timing, FX
 behavior, gate policy, LFO destinations, and future CC mappings remain
 product-owned.
 
 The current LFO experiment enables three subtle free-running sine LFOs for
 field morph, motion, and spread. The encoder values remain the base settings;
 the LFOs add bounded modulation in the audio path and in the matching display
-projection. Rates and depths are intentionally product-owned for now and will
-become explicit controls or CC destinations only after listening tests.
+projection. The synchronized Foundation snapshot now also provides normalized
+delay-aware LFO controls; NRDLR rates, depths, destinations, and future CC
+mappings remain product-owned until listening tests are complete.
 
 The five continuous performer controls use 7-bit logical resolution (127
 steps, with Shape signed). The firmware expands those steps back into the

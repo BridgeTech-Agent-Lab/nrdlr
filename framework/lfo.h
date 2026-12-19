@@ -9,6 +9,7 @@ enum {
     FM_LFO_SAMPLE_RATE_MAX_HZ = 65535u,
     FM_LFO_RATE_MIN_Q16 = 655u,       /* approximately 0.01 Hz */
     FM_LFO_RATE_MAX_Q16 = 1310720u,  /* 20 Hz */
+    FM_LFO_DELAY_MAX_MS = 2000u,
     FM_LFO_Q15_MAX = 32767
 };
 
@@ -25,6 +26,8 @@ typedef struct {
     uint32_t phase_increment_q32;
     uint32_t sample_rate_hz;
     uint32_t rate_q16;
+    uint32_t delay_samples;
+    uint32_t delay_remaining;
     int16_t offset_q15;
     uint16_t depth_q15;
     uint8_t waveform;
@@ -164,8 +167,19 @@ static inline void fm_lfo_init(FmLfo *lfo, uint32_t sample_rate_hz)
 
 static inline void fm_lfo_reset(FmLfo *lfo)
 {
-    if (lfo)
+    if (lfo) {
         lfo->phase_q32 = 0u;
+        lfo->delay_remaining = lfo->delay_samples;
+    }
+}
+
+static inline void fm_lfo_set_delay_ms(FmLfo *lfo, uint32_t delay_ms)
+{
+    if (!lfo || !lfo->sample_rate_hz)
+        return;
+    if (delay_ms > FM_LFO_DELAY_MAX_MS)
+        delay_ms = FM_LFO_DELAY_MAX_MS;
+    lfo->delay_samples = (delay_ms * lfo->sample_rate_hz) / 1000u;
 }
 
 static inline int fm_lfo_set_rate_q16(FmLfo *lfo, uint32_t rate_q16)
@@ -224,6 +238,10 @@ static inline int32_t fm_lfo_sample(FmLfo *lfo)
 
     if (!lfo || !lfo->enabled)
         return 0;
+    if (lfo->delay_remaining) {
+        --lfo->delay_remaining;
+        return 0;
+    }
     raw = fm_lfo_raw_q15(lfo);
     lfo->phase_q32 += lfo->phase_increment_q32;
     if (lfo->unipolar)
