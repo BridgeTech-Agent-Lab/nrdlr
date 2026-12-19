@@ -21,7 +21,8 @@ running. PLAY starts and stops the field; a long PLAY press is panic. The
 keybed and accepted MIDI notes act as a gate: while the drone is running, a
 held source mutes it; while stopped, a new key press starts the drone and the
 starting key does not mute it. A held source still opens the gate while the
-drone is stopped after an explicit stop.
+drone is stopped after an explicit stop. MIDI notes remain gate sources and do
+not start transport.
 The mathematical-field animation and synchronized keybed light wave advance
 only while the drone is running, so the stopped display remains still.
 
