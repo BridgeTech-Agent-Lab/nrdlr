@@ -262,7 +262,7 @@ jobs:
           grep -Fq 'NRDLR_LIME_COLOR' nrdlr/app.c
           grep -Fq 'NRDLR_OLIVE_COLOR' nrdlr/app.c
           grep -Fq 'NRDLR_ORANGE_COLOR' nrdlr/app.c
-          grep -Fq 'voice.root * 65536) / 520' nrdlr/app.c
+          grep -Fq 'effective_root_hz() * 65536) / 520' nrdlr/app.c
           grep -Fq 'visual_phase_from_samples' nrdlr/app.c
           grep -Fq 'voice.elapsed_samples >> 10' nrdlr/app.c
           grep -Fq 'voice.spread' nrdlr/app.c
