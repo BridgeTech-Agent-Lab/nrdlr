@@ -96,3 +96,6 @@ The five continuous performer controls use 7-bit logical resolution (127
 steps, with Shape signed). The firmware expands those steps back into the
 high-resolution audio ranges internally. This keeps the full encoder travel
 within a few turns while retaining the engine's fixed-point precision.
+
+The complete MIDI CC contract is documented in
+[`docs/nrdlr-midi-cc.md`](docs/nrdlr-midi-cc.md).
