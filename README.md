@@ -92,6 +92,11 @@ the full 0–127 range; waveform divides the range into five equal choices
 (SINE, TRI, SAW+, SAW-, SQUARE). Slot 1 starts at CC 80, slot 2 at 85, and
 slot 8 at 115. All LFOs still boot OFF.
 
+The audio mixer averages the active parts and applies a fixed equal-energy
+compensation table after the FX stage, so adding parts does not inherently
+reduce the perceived level. NRDLR remains dual-mono for now; stereo part
+spreading and a Foundation-level safety limiter are separate future work.
+
 The five continuous performer controls use 7-bit logical resolution (127
 steps, with Shape signed). The firmware expands those steps back into the
 high-resolution audio ranges internally. This keeps the full encoder travel

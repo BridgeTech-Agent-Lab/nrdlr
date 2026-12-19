@@ -233,6 +233,8 @@ jobs:
           test -x "$host_bin"
           "$host_bin" nrdlr/tests/basic.txt nrdlr/build/host
           test -s nrdlr/build/host/nrdlr-arc-reference.wav
+          test -s nrdlr/build/host/nrdlr-parts-1-reference.wav
+          test -s nrdlr/build/host/nrdlr-parts-8-reference.wav
           test -s nrdlr/build/host/nrdlr-extreme-reference.wav
 
       - name: Verify NRDLR package and evidence
@@ -258,6 +260,9 @@ jobs:
           grep -Fq '#define NRDLR_GRAPH_X_SCALE    46' nrdlr/app.c
           grep -Fq '#define NRDLR_GRAPH_Y_SCALE    21' nrdlr/app.c
           grep -Fq '#define NRDLR_GRAPH_Z_SCALE    57' nrdlr/app.c
+          grep -Fq 'part_compensation_q16' nrdlr/app.c
+          grep -Fq 'nrdlr-parts-1-reference.wav' nrdlr/tests/basic.txt
+          grep -Fq 'nrdlr-parts-8-reference.wav' nrdlr/tests/basic.txt
           grep -Fq 'nr_visual_phase' nrdlr/app.c
           grep -Fq 'NRDLR_LIME_COLOR' nrdlr/app.c
           grep -Fq 'NRDLR_OLIVE_COLOR' nrdlr/app.c
@@ -412,6 +417,7 @@ jobs:
           python3 - <<'PY'
           import hashlib
           import json
+          import math
           import os
           import wave
           from pathlib import Path
@@ -448,6 +454,31 @@ jobs:
               extreme_frames = stream.readframes(stream.getnframes())
               assert stream.getnframes() > 0
               assert any(extreme_frames)
+          def audio_stats(path):
+              with wave.open(str(path), "rb") as stream:
+                  channels = stream.getnchannels()
+                  width = stream.getsampwidth()
+                  raw_frames = stream.readframes(stream.getnframes())
+              sample_count = len(raw_frames) // width
+              samples = [
+                  int.from_bytes(raw_frames[index * width:(index + 1) * width],
+                                 "little", signed=True)
+                  for index in range(sample_count)
+              ]
+              samples = samples[::channels]
+              peak = max(abs(sample) for sample in samples)
+              rms = math.sqrt(sum(sample * sample for sample in samples) /
+                              len(samples))
+              return peak, rms
+          parts_one = Path("nrdlr/build/host/nrdlr-parts-1-reference.wav")
+          parts_eight = Path("nrdlr/build/host/nrdlr-parts-8-reference.wav")
+          one_peak, one_rms = audio_stats(parts_one)
+          eight_peak, eight_rms = audio_stats(parts_eight)
+          print(f"parts_level one_peak={one_peak} one_rms={one_rms:.1f} "
+                f"eight_peak={eight_peak} eight_rms={eight_rms:.1f} "
+                f"rms_ratio={eight_rms / one_rms:.3f}")
+          assert one_peak > 0 and eight_peak > 0 and one_rms > 0
+          assert eight_rms * 100 > one_rms * 60
           evidence = Path("native-nrdlr-evidence.txt")
           evidence.write_text(
               f"fm1_base_revision {__import__('os').environ['FM1_BASE_REF']}\n"
@@ -463,6 +494,10 @@ jobs:
               f"host_pcm_bytes {len(frames)}\n"
               f"host_extreme_wav_bytes {extreme_wav.stat().st_size}\n"
               f"host_extreme_pcm_bytes {len(extreme_frames)}\n"
+              f"parts_one_peak {one_peak}\n"
+              f"parts_one_rms {one_rms:.1f}\n"
+              f"parts_eight_peak {eight_peak}\n"
+              f"parts_eight_rms {eight_rms:.1f}\n"
               "native_fm1_base_packaging true\n"
               "nrdlr_drone_application true\n"
               "nrdlr_lfo_service_snapshot true\n"

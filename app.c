@@ -295,6 +295,21 @@ static int32_t qmul(int32_t a, int32_t b)
     return (int32_t)(((int64_t)a * b) >> 16);
 }
 
+/* Equal-energy compensation for the averaged part mix. A table keeps the
+ * audio callback free of square roots and target-dependent math. */
+static int32_t part_compensation_q16(uint32_t parts)
+{
+    static const int32_t gain_q16[NRDLR_PART_LIMIT] = {
+        65536, 46341, 37837, 32768, 29309, 26755, 24770, 23170
+    };
+
+    if (parts < 1u)
+        parts = 1u;
+    if (parts > NRDLR_PART_LIMIT)
+        parts = NRDLR_PART_LIMIT;
+    return gain_q16[parts - 1u];
+}
+
 static int32_t lerp_q16(int32_t a, int32_t b, uint32_t amount)
 {
     return a + qmul(b - a, (int32_t)amount);
@@ -1196,6 +1211,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             mixed = 0;
         }
         mixed = bitcrusher_process(mixed);
+        mixed = qmul(mixed, part_compensation_q16(voice.parts));
         mixed = (mixed * (int32_t)master) / 4096;
         mixed *= 256;
         lr[2 * i] = (int32_t)mixed;

@@ -397,6 +397,39 @@ expect field 0
 expect root 4324
 expect parts 4
 
+# Default-scene level check: one and eight parts should have comparable
+# energy after the fixed equal-energy compensation, while output remains
+# dual-mono for now.
+tap OCT-
+tap OCT-
+tap OCT-
+expect parts 1
+tap PLAY
+wait 150
+wav nrdlr-parts-1-reference.wav
+wait 300
+wavstop
+tap PLAY
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+expect parts 8
+tap PLAY
+wait 150
+wav nrdlr-parts-8-reference.wav
+wait 300
+wavstop
+tap PLAY
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+expect parts 4
+
 # Stress scene: highest field/root/shape/motion/spread/variation, tangent,
 # and all eight phase parts must remain bounded and render audio.
 turn SELECT 7
