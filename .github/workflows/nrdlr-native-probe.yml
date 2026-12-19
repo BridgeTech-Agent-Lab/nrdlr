@@ -302,6 +302,8 @@ jobs:
           grep -Fq 'draw_credits_page' nrdlr/app.c
           grep -Fq 'draw_midi_page' nrdlr/app.c
           grep -Fq 'draw_stereo_page' nrdlr/app.c
+          grep -Fq 'fm_standard_render_stereo' nrdlr/app.c
+          grep -Fq 'fm_standard_render_lfo' nrdlr/app.c
           grep -Fq 'nrdlr_stereo_width_control' nrdlr/app.c
           grep -Fq 'bitcrusher_process_stereo' nrdlr/app.c
           grep -Fq 'pan_gain_q15' nrdlr/app.c

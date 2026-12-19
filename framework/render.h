@@ -78,6 +78,25 @@ typedef struct {
 } FmFxRenderModel;
 
 typedef struct {
+    const char *destination;
+    const char *enabled;
+    const char *rate;
+    const char *depth;
+    const char *waveform;
+    const char *delay;
+    const char *page_number;
+    const char *page_count;
+} FmLfoRenderModel;
+
+typedef struct {
+    const char *width;
+    const char *mode;
+    uint8_t width_bar;
+    const char *page_number;
+    const char *page_count;
+} FmStereoRenderModel;
+
+typedef struct {
     const char *entry_name;
     const char *page_number;
     const char *page_count;
@@ -283,6 +302,64 @@ static inline void fm_standard_render_fx(
                        FM_RENDER_BAR_VALUE);
     }
     fm_render_text(ops, 8, 222, "K1-K4 EDIT PARAMETERS", FM_RENDER_LABEL);
+    fm_render_end(ops);
+}
+
+static inline void fm_standard_render_lfo(
+    const FmStandardRenderOps *ops, const FmLfoRenderModel *model)
+{
+    if (!ops || !model)
+        return;
+    fm_render_begin(ops);
+    fm_standard_render_page_indicator(ops, model->page_number,
+                                      model->page_count);
+    fm_render_text(ops, 8, 10, "LFO", FM_RENDER_TITLE);
+    fm_render_text(ops, 52, 10,
+                   model->destination ? model->destination : "",
+                   FM_RENDER_HEADING);
+    fm_render_text(ops, 176, 10, "HOME EXIT", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 48, "ACTIVE", FM_RENDER_LABEL);
+    fm_render_text(ops, 58, 48,
+                   model->enabled ? model->enabled : "", FM_RENDER_VALUE);
+    fm_render_text(ops, 104, 48, "SELECT ON/OFF", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 88, "RATE", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 104,
+                   model->rate ? model->rate : "", FM_RENDER_VALUE);
+    fm_render_text(ops, 68, 88, "DEPTH", FM_RENDER_LABEL);
+    fm_render_text(ops, 68, 104,
+                   model->depth ? model->depth : "", FM_RENDER_VALUE);
+    fm_render_text(ops, 128, 88, "WAVE", FM_RENDER_LABEL);
+    fm_render_text(ops, 128, 104,
+                   model->waveform ? model->waveform : "", FM_RENDER_VALUE);
+    fm_render_text(ops, 8, 144, "DELAY", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 160,
+                   model->delay ? model->delay : "", FM_RENDER_VALUE);
+    fm_render_text(ops, 8, 204, "K1 RATE  K2 DEPTH  K3 WAVE  K4 DELAY",
+                   FM_RENDER_LABEL);
+    fm_render_end(ops);
+}
+
+static inline void fm_standard_render_stereo(
+    const FmStandardRenderOps *ops, const FmStereoRenderModel *model)
+{
+    if (!ops || !model)
+        return;
+    fm_render_begin(ops);
+    fm_standard_render_page_indicator(ops, model->page_number,
+                                      model->page_count);
+    fm_render_text(ops, 8, 10, "STEREO WIDTH", FM_RENDER_TITLE);
+    fm_render_text(ops, 176, 10, "HOME EXIT", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 52, "WIDTH", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 70,
+                   model->width ? model->width : "", FM_RENDER_VALUE);
+    fm_render_text(ops, 64, 70,
+                   model->mode ? model->mode : "", FM_RENDER_VALUE);
+    fm_render_rect(ops, 8, 104, 184, 4, FM_RENDER_BAR_BACKGROUND);
+    fm_render_rect(ops, 8, 104, model->width_bar, 4,
+                   FM_RENDER_BAR_VALUE);
+    fm_render_text(ops, 8, 142, "SELECT WIDTH", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 174, "0 DUAL MONO", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 194, "127 HARD L/R", FM_RENDER_LABEL);
     fm_render_end(ops);
 }
 

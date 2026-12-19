@@ -1757,27 +1757,17 @@ static void draw_stereo_page(void)
     char value[16], page_number[8], page_count[8];
     const char *mode = voice.stereo_width == 0u
         ? "DUAL MONO" : voice.stereo_width >= 112u ? "HARD" : "MODERATE";
-    uint32_t bar = ((uint32_t)voice.stereo_width * 184u) / 127u;
+    FmStereoRenderModel model;
 
-    cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, C_BLACK);
-    cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
-    cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
-    cv_text(28, 28, &FONT_B, "STEREO", NRDLR_LIME_COLOR);
     nrdlr_page_strings(page_number, page_count);
-    fm_standard_render_page_indicator(&nrdlr_render_ops, page_number,
-                                      page_count);
-    cv_text(28, 70, &FONT_XS, "WIDTH", NRDLR_LABEL_COLOR);
     int_text(voice.stereo_width, value);
-    cv_text(28, 92, &FONT_B, value, NRDLR_LIME_COLOR);
-    cv_text(82, 92, &FONT_XS, mode, NRDLR_LIME_COLOR);
-    cv_rect(28, 116, 184, 6, NRDLR_GRID_COLOR);
-    if (bar)
-        cv_rect(28, 116, (int32_t)bar, 6, NRDLR_ORANGE_COLOR);
-    cv_text(28, 148, &FONT_XS, "K1 WIDTH", NRDLR_LABEL_COLOR);
-    cv_text(28, 184, &FONT_XS, "0 DUAL MONO", NRDLR_LABEL_COLOR);
-    cv_text(28, 202, &FONT_XS, "127 HARD L/R", NRDLR_LABEL_COLOR);
-    cv_text(178, 218, &FONT_XS, "HOME EXIT", NRDLR_LABEL_COLOR);
-    cv_blit(0, 0);
+    model.width = value;
+    model.mode = mode;
+    model.width_bar = (uint8_t)(((uint32_t)voice.stereo_width * 184u) /
+                                127u);
+    model.page_number = page_number;
+    model.page_count = page_count;
+    fm_standard_render_stereo(&nrdlr_render_ops, &model);
 }
 
 static void draw_fx_page(void)
@@ -1933,38 +1923,24 @@ static void draw_lfo_page(void)
     };
     uint32_t index = voice.lfo_page - 1u;
     const FmLfoControl *control = &voice.lfo_controls[index];
-    char value[16], page_number[8], page_count[8];
+    char rate[16], depth[16], delay[16], page_number[8], page_count[8];
+    const char *waveform = control->waveform <= FM_LFO_SQUARE
+        ? nrdlr_lfo_waveform_name[control->waveform] : "?";
+    FmLfoRenderModel model;
 
-    cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, C_BLACK);
-    cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
-    cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
-    cv_text(28, 28, &FONT_B, "LFO", NRDLR_LIME_COLOR);
-    cv_text(82, 28, &FONT_B, destination[index], NRDLR_LIME_COLOR);
     nrdlr_page_strings(page_number, page_count);
-    fm_standard_render_page_indicator(&nrdlr_render_ops, page_number,
-                                      page_count);
-    cv_text(28, 58, &FONT_XS, "ACTIVE", NRDLR_LABEL_COLOR);
-    cv_text(82, 58, &FONT_B, control->enabled ? "ON" : "OFF",
-            control->enabled ? NRDLR_LIME_COLOR : NRDLR_LABEL_COLOR);
-    cv_text(136, 58, &FONT_XS, "SELECT ON/OFF", NRDLR_LABEL_COLOR);
-    cv_text(28, 94, &FONT_XS, "RATE", NRDLR_LABEL_COLOR);
-    int_text(control->rate, value);
-    cv_text(28, 112, &FONT_B, value, NRDLR_LIME_COLOR);
-    cv_text(28, 142, &FONT_XS, "DEPTH", NRDLR_LABEL_COLOR);
-    int_text(control->depth, value);
-    cv_text(28, 160, &FONT_B, value, NRDLR_LIME_COLOR);
-    cv_text(100, 142, &FONT_XS, "WAVE", NRDLR_LABEL_COLOR);
-    cv_text(100, 160, &FONT_B,
-            control->waveform <= FM_LFO_SQUARE
-                ? nrdlr_lfo_waveform_name[control->waveform] : "?",
-            NRDLR_LIME_COLOR);
-    cv_text(166, 142, &FONT_XS, "DELAY", NRDLR_LABEL_COLOR);
-    int_text((int32_t)fm_lfo_control_delay_ms(control), value);
-    cv_text(166, 160, &FONT_B, value, NRDLR_LIME_COLOR);
-    cv_text(28, 194, &FONT_XS, "K1 RATE  K2 DEPTH", NRDLR_LABEL_COLOR);
-    cv_text(28, 212, &FONT_XS, "K3 WAVE  K4 DELAY", NRDLR_LABEL_COLOR);
-    cv_text(178, 212, &FONT_XS, "HOME EXIT", NRDLR_LABEL_COLOR);
-    cv_blit(0, 0);
+    int_text(control->rate, rate);
+    int_text(control->depth, depth);
+    int_text((int32_t)fm_lfo_control_delay_ms(control), delay);
+    model.destination = destination[index];
+    model.enabled = control->enabled ? "ON" : "OFF";
+    model.rate = rate;
+    model.depth = depth;
+    model.waveform = waveform;
+    model.delay = delay;
+    model.page_number = page_number;
+    model.page_count = page_count;
+    fm_standard_render_lfo(&nrdlr_render_ops, &model);
 }
 
 static void draw_ui(void)
