@@ -310,6 +310,20 @@ tap HOME
 wait 30
 expect lfo_page 0
 
+# From FX, LFO opens directly on the Bit Crusher RATE destination.
+tap FX
+wait 30
+expect fx_page 1
+tap LFO
+wait 30
+expect lfo_page 8
+expect page_number 8
+expect page_count 8
+tap HOME
+wait 30
+expect lfo_page 0
+expect fx_page 0
+
 # Every hidden field and trigonometric mode must be reachable.
 turn SELECT 1
 expect field 1

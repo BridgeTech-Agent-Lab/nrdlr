@@ -35,7 +35,7 @@ enum {
     NRDLR_LFO_SHAPE = 4u,
     NRDLR_LFO_ROOT = 5u,
     NRDLR_LFO_VARIATION = 6u,
-    NRDLR_LFO_FX_MIX = 7u,
+    NRDLR_LFO_FX_RATE = 7u,
     NRDLR_LFO_COUNT = 8u,
 };
 enum { NRDLR_MIDI_CHANNEL_MIN = 1u, NRDLR_MIDI_CHANNEL_MAX = 16u };
@@ -497,13 +497,13 @@ static int32_t effective_trig_mix_q16(void)
                      lfo_delta_q16(NRDLR_LFO_VARIATION, 16384));
 }
 
-static int32_t effective_bitcrusher_mix(void)
+static int32_t effective_bitcrusher_rate(void)
 {
-    int32_t mix = fm_fx_shell_value(&voice.fx, 2u);
-    int32_t normalized = (mix * 65536) / 127;
+    int32_t rate = fm_fx_shell_value(&voice.fx, 1u);
+    int32_t normalized = (rate * 65536) / 127;
 
     normalized = clamp_q16(normalized +
-                           lfo_delta_q16(NRDLR_LFO_FX_MIX, 32768));
+                           lfo_delta_q16(NRDLR_LFO_FX_RATE, 32768));
     return (normalized * 127) / 65536;
 }
 
@@ -675,8 +675,8 @@ static int32_t bitcrusher_quantize(int32_t sample, int32_t bits)
 static int32_t bitcrusher_process(int32_t sample)
 {
     int32_t bits = fm_fx_shell_value(&voice.fx, 0u);
-    int32_t rate = fm_fx_shell_value(&voice.fx, 1u);
-    int32_t mix = effective_bitcrusher_mix();
+    int32_t rate = effective_bitcrusher_rate();
+    int32_t mix = fm_fx_shell_value(&voice.fx, 2u);
     int32_t level = fm_fx_shell_value(&voice.fx, 3u);
     uint32_t hold = 1u + ((uint32_t)rate * 63u) / 127u;
     int32_t dry = sample;
@@ -908,7 +908,10 @@ static void drain_buttons(void)
         else if (events.pressed & (1u << B_FX)) {
             nrdlr_page_select(B_FX);
         } else if (events.pressed & (1u << B_LFO)) {
-            nrdlr_page_select(B_LFO);
+            /* FX has one especially useful LFO destination: jump straight
+             * to the Bit Crusher RATE page instead of cycling unrelated
+             * destinations first. */
+            nrdlr_page_activate(NRDLR_PAGE_LFO_8);
         }
         adjust_parts(events.pressed);
         return;
@@ -1731,7 +1734,7 @@ static void draw_lfo_page(void)
 {
     static const char *const destination[] = {
         "FIELD", "MOTION", "SPREAD", "TRIG",
-        "SHAPE", "ROOT", "VAR", "FX MIX"
+        "SHAPE", "ROOT", "VAR", "FX RATE"
     };
     uint32_t index = voice.lfo_page - 1u;
     const FmLfoControl *control = &voice.lfo_controls[index];
@@ -1965,7 +1968,7 @@ int app_expect(const char *what, int *got)
     else if (same_text(what, "lfo7_enabled"))
         *got = voice.lfo_controls[NRDLR_LFO_VARIATION].enabled;
     else if (same_text(what, "lfo8_enabled"))
-        *got = voice.lfo_controls[NRDLR_LFO_FX_MIX].enabled;
+        *got = voice.lfo_controls[NRDLR_LFO_FX_RATE].enabled;
     else if (same_text(what, "lfo_rate"))
         *got = voice.lfo_page
             ? voice.lfo_controls[voice.lfo_page - 1u].rate : -1;

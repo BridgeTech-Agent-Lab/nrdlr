@@ -331,8 +331,10 @@ jobs:
           grep -Fq 'effective_motion_q16' nrdlr/app.c
           grep -Fq 'effective_spread_q16' nrdlr/app.c
           grep -Fq 'fm_lfo_bank_sample' nrdlr/app.c
-          grep -Fq 'NRDLR_LFO_FX_MIX' nrdlr/app.c
-          grep -Fq 'effective_bitcrusher_mix' nrdlr/app.c
+          grep -Fq 'NRDLR_LFO_FX_RATE' nrdlr/app.c
+          grep -Fq 'effective_bitcrusher_rate' nrdlr/app.c
+          grep -Fq '"SHAPE", "ROOT", "VAR", "FX RATE"' nrdlr/app.c
+          grep -Fq 'nrdlr_page_activate(NRDLR_PAGE_LFO_8)' nrdlr/app.c
           grep -Fq 'NRDLR_LFO_COUNT = 8u' nrdlr/app.c
           grep -Fq 'expect lfo_active 0' nrdlr/tests/basic.txt
           grep -Fq 'expect lfo_page 1' nrdlr/tests/basic.txt
