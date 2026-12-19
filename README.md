@@ -47,7 +47,10 @@ field and trig function at the upper left, root frequency at the upper right,
 and an explicit `PARTS` count near the top center. The four unlabeled numeric
 values sit at fixed perimeter positions, clockwise from the upper left:
 Shape, Spread, Motion, and Trig Variation. Elapsed time is intentionally kept
-out of the performance display.
+out of the performance display. When an LFO is active for one of those
+destinations, its displayed number is the effective runtime value rather than
+the underlying knob value; the selected field name remains the base field
+because field modulation is a continuous morph.
 
 | FM-1 control | NRDLR parameter |
 | --- | --- |

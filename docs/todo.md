@@ -15,3 +15,9 @@ trig modes, inspect the eighth part's phase entry, and determine whether the
 artifact is caused by alias-rich oscillator content, phase/cancellation
 changes, or stereo accumulation. Remove the containment only after the
 corrected path passes host and hardware audio checks.
+
+## Measure target performance headroom
+
+Follow `docs/nrdlr-performance-measurement.md` to capture worst-case audio
+callback cycles, display frame time, flash, and RAM usage on the FM-1. Host
+render timing is not a substitute for target-cycle measurements.

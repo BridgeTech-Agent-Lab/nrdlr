@@ -573,6 +573,12 @@ static int32_t effective_trig_mix_q16(void)
                      lfo_delta_q16(NRDLR_LFO_VARIATION, 16384));
 }
 
+static int32_t display_q16_7bit(int32_t value)
+{
+    value = clamp_q16(value);
+    return (value * 127 + 32768) / 65536;
+}
+
 static int32_t effective_bitcrusher_rate(void)
 {
     int32_t rate = fm_fx_shell_value(&voice.fx, 1u);
@@ -2005,12 +2011,9 @@ static void draw_ui(void)
         signature = fm_display_signature_mix(
             signature, (uint32_t)fm_fx_shell_value(&voice.fx, parameter));
     signature = fm_display_signature_mix(signature, voice.parts);
-    signature = fm_display_signature_mix(signature,
-                                         (uint32_t)voice.lfo_values[0]);
-    signature = fm_display_signature_mix(signature,
-                                         (uint32_t)voice.lfo_values[1]);
-    signature = fm_display_signature_mix(signature,
-                                         (uint32_t)voice.lfo_values[2]);
+    for (uint32_t index = 0; index < NRDLR_LFO_COUNT; ++index)
+        signature = fm_display_signature_mix(
+            signature, (uint32_t)voice.lfo_values[index]);
     for (uint32_t role = 0; role < NRDLR_CONTROL_COUNT; ++role)
         signature = fm_display_signature_mix(signature,
                                              (uint32_t)voice.encoder_values[role]);
@@ -2044,12 +2047,36 @@ static void draw_ui(void)
     cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
     cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
 
-    int_text(voice.root, root_value);
+    {
+        int32_t root_display = voice.root;
+        int32_t shape_display = voice.encoder_values[2];
+        int32_t spread_display = voice.encoder_values[3];
+        int32_t motion_display = voice.encoder_values[4];
+        int32_t variation_display = voice.encoder_values[6];
+        uint32_t trig_display = (uint32_t)voice.trig;
+
+        if (lfo_slot_enabled(NRDLR_LFO_ROOT))
+            root_display = effective_root_hz();
+        if (lfo_slot_enabled(NRDLR_LFO_SHAPE))
+            shape_display = (effective_shape_q16() * 64) / 65536;
+        if (lfo_slot_enabled(NRDLR_LFO_SPREAD))
+            spread_display = display_q16_7bit(effective_spread_q16());
+        if (lfo_slot_enabled(NRDLR_LFO_MOTION))
+            motion_display = display_q16_7bit(effective_motion_q16());
+        if (lfo_slot_enabled(NRDLR_LFO_VARIATION))
+            variation_display = display_q16_7bit(effective_trig_mix_q16());
+        if (lfo_slot_enabled(NRDLR_LFO_TRIG))
+            trig_display = effective_trig_mode();
+
+        int_text(root_display, root_value);
+        int_text(shape_display, shape_value);
+        int_text(spread_display, spread_value);
+        int_text(motion_display, motion_value);
+        int_text(variation_display, variation_value);
+        cv_text(28, 45, &FONT_XS, trig_names[trig_display],
+                NRDLR_LABEL_COLOR);
+    }
     int_text(voice.parts, parts_value);
-    int_text(voice.encoder_values[2], shape_value);
-    int_text(voice.encoder_values[3], spread_value);
-    int_text(voice.encoder_values[4], motion_value);
-    int_text(voice.encoder_values[6], variation_value);
 
     /* The perimeter HUD leaves the mathematical field visually dominant.
      * Numeric controls stay unlabeled by design: their fixed positions map
@@ -2057,7 +2084,6 @@ static void draw_ui(void)
     cv_text(28, 28, &FONT_B, field_names[voice.field], NRDLR_LIME_COLOR);
     cv_text(172, 28, &FONT_B, root_value, NRDLR_LIME_COLOR);
     cv_text(211, 28, &FONT_XS, "HZ", NRDLR_LABEL_COLOR);
-    cv_text(28, 45, &FONT_XS, trig_names[voice.trig], NRDLR_LABEL_COLOR);
     cursor = line;
     append_text(&cursor, "PARTS ");
     append_text(&cursor, parts_value);
