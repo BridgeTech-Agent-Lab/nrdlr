@@ -331,10 +331,14 @@ jobs:
           grep -Fq 'effective_motion_q16' nrdlr/app.c
           grep -Fq 'effective_spread_q16' nrdlr/app.c
           grep -Fq 'fm_lfo_bank_sample' nrdlr/app.c
+          grep -Fq 'NRDLR_LFO_FX_MIX' nrdlr/app.c
+          grep -Fq 'effective_bitcrusher_mix' nrdlr/app.c
+          grep -Fq 'NRDLR_LFO_COUNT = 8u' nrdlr/app.c
           grep -Fq 'expect lfo_active 0' nrdlr/tests/basic.txt
           grep -Fq 'expect lfo_page 1' nrdlr/tests/basic.txt
           grep -Fq 'expect page_number 1' nrdlr/tests/basic.txt
-          grep -Fq 'expect page_count 3' nrdlr/tests/basic.txt
+          grep -Fq 'expect page_count 8' nrdlr/tests/basic.txt
+          grep -Fq 'expect lfo_page 8' nrdlr/tests/basic.txt
           grep -Fq 'expect lfo1_enabled 0' nrdlr/tests/basic.txt
           grep -Fq 'expect lfo2_enabled 0' nrdlr/tests/basic.txt
           grep -Fq 'expect lfo3_enabled 0' nrdlr/tests/basic.txt

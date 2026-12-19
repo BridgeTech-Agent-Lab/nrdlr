@@ -236,14 +236,14 @@ expect root 4324
 expect play_led_green 1
 expect play_led_red 0
 
-# The first three LFO destinations have dedicated short-page controls. They
-# boot disabled, SELECT toggles the current slot, LFO cycles destinations, and
-# HOME exits the LFO pages.
+# Eight LFO destinations have dedicated short-page controls. They boot
+# disabled, SELECT toggles the current slot, LFO cycles destinations, and HOME
+# exits the LFO pages.
 tap LFO
 wait 30
 expect lfo_page 1
 expect page_number 1
-expect page_count 3
+expect page_count 8
 expect lfo_led 1
 expect play_led_green 1
 expect play_led_red 0
@@ -264,17 +264,48 @@ tap LFO
 wait 30
 expect lfo_page 2
 expect page_number 2
-expect page_count 3
+expect page_count 8
 expect lfo2_enabled 0
 tap LFO
 wait 30
 expect lfo_page 3
 expect page_number 3
-expect page_count 3
+expect page_count 8
 expect lfo3_enabled 0
 tap LFO
 wait 30
+expect lfo_page 4
+expect page_number 4
+expect page_count 8
+expect lfo4_enabled 0
+tap LFO
+wait 30
+expect lfo_page 5
+expect page_number 5
+expect page_count 8
+expect lfo5_enabled 0
+tap LFO
+wait 30
+expect lfo_page 6
+expect page_number 6
+expect page_count 8
+expect lfo6_enabled 0
+tap LFO
+wait 30
+expect lfo_page 7
+expect page_number 7
+expect page_count 8
+expect lfo7_enabled 0
+tap LFO
+wait 30
+expect lfo_page 8
+expect page_number 8
+expect page_count 8
+expect lfo8_enabled 0
+tap LFO
+wait 30
 expect lfo_page 1
+expect page_number 1
 tap HOME
 wait 30
 expect lfo_page 0

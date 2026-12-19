@@ -31,7 +31,12 @@ enum {
     NRDLR_LFO_FIELD = 0u,
     NRDLR_LFO_MOTION = 1u,
     NRDLR_LFO_SPREAD = 2u,
-    NRDLR_LFO_COUNT = 3u,
+    NRDLR_LFO_TRIG = 3u,
+    NRDLR_LFO_SHAPE = 4u,
+    NRDLR_LFO_ROOT = 5u,
+    NRDLR_LFO_VARIATION = 6u,
+    NRDLR_LFO_FX_MIX = 7u,
+    NRDLR_LFO_COUNT = 8u,
 };
 enum { NRDLR_MIDI_CHANNEL_MIN = 1u, NRDLR_MIDI_CHANNEL_MAX = 16u };
 
@@ -118,6 +123,11 @@ enum {
     NRDLR_PAGE_LFO_1 = 3u,
     NRDLR_PAGE_LFO_2 = 4u,
     NRDLR_PAGE_LFO_3 = 5u,
+    NRDLR_PAGE_LFO_4 = 6u,
+    NRDLR_PAGE_LFO_5 = 7u,
+    NRDLR_PAGE_LFO_6 = 8u,
+    NRDLR_PAGE_LFO_7 = 9u,
+    NRDLR_PAGE_LFO_8 = 10u,
     NRDLR_PAGE_FAMILY_MIDI = 1u,
     NRDLR_PAGE_FAMILY_FX = 2u,
     NRDLR_PAGE_FAMILY_LFO = 3u,
@@ -135,6 +145,16 @@ static const FmPageDescriptor nrdlr_pages[] = {
      FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
     {NRDLR_PAGE_LFO_3, NRDLR_PAGE_FAMILY_LFO, B_LFO, B_HOME,
      FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
+    {NRDLR_PAGE_LFO_4, NRDLR_PAGE_FAMILY_LFO, B_LFO, B_HOME,
+     FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
+    {NRDLR_PAGE_LFO_5, NRDLR_PAGE_FAMILY_LFO, B_LFO, B_HOME,
+     FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
+    {NRDLR_PAGE_LFO_6, NRDLR_PAGE_FAMILY_LFO, B_LFO, B_HOME,
+     FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
+    {NRDLR_PAGE_LFO_7, NRDLR_PAGE_FAMILY_LFO, B_LFO, B_HOME,
+     FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
+    {NRDLR_PAGE_LFO_8, NRDLR_PAGE_FAMILY_LFO, B_LFO, B_HOME,
+     FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
 };
 
 enum { NRDLR_PAGE_DESCRIPTOR_COUNT = sizeof nrdlr_pages /
@@ -143,7 +163,7 @@ enum { NRDLR_PAGE_DESCRIPTOR_COUNT = sizeof nrdlr_pages /
 static void nrdlr_page_activate(uint8_t page)
 {
     voice.midi_page = page == NRDLR_PAGE_MIDI;
-    voice.lfo_page = page >= NRDLR_PAGE_LFO_1 && page <= NRDLR_PAGE_LFO_3
+    voice.lfo_page = page >= NRDLR_PAGE_LFO_1 && page <= NRDLR_PAGE_LFO_8
         ? (uint8_t)(page - NRDLR_PAGE_LFO_1 + 1u) : 0u;
     if (page == NRDLR_PAGE_FX)
         fm_fx_shell_enter(&voice.fx);
@@ -434,6 +454,59 @@ static int32_t effective_field_blend_q16(void)
     return clamp_q16(32768 + lfo_delta_q16(NRDLR_LFO_FIELD, 8192));
 }
 
+static int32_t clamp_signed_q16(int32_t value)
+{
+    if (value < -65536)
+        return -65536;
+    if (value > 65536)
+        return 65536;
+    return value;
+}
+
+static int32_t effective_shape_q16(void)
+{
+    return clamp_signed_q16(voice.smooth_shape +
+                            lfo_delta_q16(NRDLR_LFO_SHAPE, 16384));
+}
+
+static int32_t effective_root_hz(void)
+{
+    int32_t normalized = ((voice.smooth_root - 80) * 65536) / 7920;
+    normalized = clamp_q16(normalized +
+                           lfo_delta_q16(NRDLR_LFO_ROOT, 8192));
+    return 80 + (normalized * 7920) / 65536;
+}
+
+/* Trig is a discrete mode selector. Its LFO scans nearby modes and rounds to
+ * a stable mode, avoiding an invalid intermediate waveform index. */
+static uint32_t effective_trig_mode(void)
+{
+    int32_t position = (int32_t)voice.trig * 21845 +
+                       lfo_delta_q16(NRDLR_LFO_TRIG, 32768);
+
+    if (position < 0)
+        position = 0;
+    if (position > 65535)
+        position = 65535;
+    return (uint32_t)((position + 10922) / 21845);
+}
+
+static int32_t effective_trig_mix_q16(void)
+{
+    return clamp_q16(voice.trig_mix +
+                     lfo_delta_q16(NRDLR_LFO_VARIATION, 16384));
+}
+
+static int32_t effective_bitcrusher_mix(void)
+{
+    int32_t mix = fm_fx_shell_value(&voice.fx, 2u);
+    int32_t normalized = (mix * 65536) / 127;
+
+    normalized = clamp_q16(normalized +
+                           lfo_delta_q16(NRDLR_LFO_FX_MIX, 32768));
+    return (normalized * 127) / 65536;
+}
+
 static int32_t field_ratio_lfo(uint32_t position, uint32_t field,
                                uint32_t part, int32_t blend_q16)
 {
@@ -603,7 +676,7 @@ static int32_t bitcrusher_process(int32_t sample)
 {
     int32_t bits = fm_fx_shell_value(&voice.fx, 0u);
     int32_t rate = fm_fx_shell_value(&voice.fx, 1u);
-    int32_t mix = fm_fx_shell_value(&voice.fx, 2u);
+    int32_t mix = effective_bitcrusher_mix();
     int32_t level = fm_fx_shell_value(&voice.fx, 3u);
     uint32_t hold = 1u + ((uint32_t)rate * 63u) / 127u;
     int32_t dry = sample;
@@ -642,25 +715,25 @@ static int32_t waveform_q15(uint32_t phase, uint32_t mode)
     return bounded_tangent_q15(phase);
 }
 
-static uint32_t part_mode(uint32_t part)
+static uint32_t part_mode(uint32_t part, uint32_t trig, int32_t trig_mix)
 {
-    if (voice.trig == 3)
+    if (trig == 3u)
         return part % 3u;
-    return ((uint32_t)voice.trig +
-            ((part + 1u) * (uint32_t)voice.trig_mix >> 16)) % 3u;
+    return (trig + ((part + 1u) * (uint32_t)trig_mix >> 16)) % 3u;
 }
 
 static uint32_t part_frequency(uint32_t position, uint32_t part,
                                int32_t field_blend_q16,
-                               int32_t spread_q16)
+                               int32_t spread_q16, int32_t shape_q16,
+                               int32_t root_hz)
 {
     int32_t ratio = field_ratio_lfo(position, (uint32_t)voice.field, part,
                                     field_blend_q16);
-    int32_t shape_bend = 65536 + qmul(20972, qmul(voice.smooth_shape,
+    int32_t shape_bend = 65536 + qmul(20972, qmul(shape_q16,
                                                      (int32_t)(position * 2u) - 65536));
     int32_t spread_ratio = 65536 + (int32_t)(((uint64_t)part *
                                                (6554 + qmul(24904, spread_q16))));
-    int64_t frequency = voice.smooth_root;
+    int64_t frequency = root_hz;
 
     ratio = qmul(ratio, shape_bend);
     ratio = qmul(ratio, spread_ratio);
@@ -693,7 +766,7 @@ static void reset_parameters(void)
 
 static void configure_lfos(void)
 {
-    static const uint8_t default_rate[] = {6u, 8u, 4u};
+    static const uint8_t default_rate[] = {6u, 8u, 4u, 5u, 7u, 3u, 9u, 6u};
     FmLfoControl *control;
 
     if (!fm_lfo_bank_init(&voice.lfos, NRDLR_SAMPLE_RATE, NRDLR_LFO_COUNT))
@@ -1025,16 +1098,20 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         int32_t field_blend_q16;
         int32_t spread_q16;
         int32_t motion_q16;
+        int32_t shape_q16;
+        int32_t root_hz;
+        int32_t trig_mix_q16;
+        uint32_t trig_mode;
 
-        voice.lfo_values[NRDLR_LFO_FIELD] =
-            fm_lfo_bank_sample(&voice.lfos, NRDLR_LFO_FIELD);
-        voice.lfo_values[NRDLR_LFO_MOTION] =
-            fm_lfo_bank_sample(&voice.lfos, NRDLR_LFO_MOTION);
-        voice.lfo_values[NRDLR_LFO_SPREAD] =
-            fm_lfo_bank_sample(&voice.lfos, NRDLR_LFO_SPREAD);
+        for (uint32_t index = 0; index < NRDLR_LFO_COUNT; ++index)
+            voice.lfo_values[index] = fm_lfo_bank_sample(&voice.lfos, index);
         field_blend_q16 = effective_field_blend_q16();
         motion_q16 = effective_motion_q16();
         spread_q16 = effective_spread_q16();
+        shape_q16 = effective_shape_q16();
+        root_hz = effective_root_hz();
+        trig_mode = effective_trig_mode();
+        trig_mix_q16 = effective_trig_mix_q16();
         uint32_t warp = (uint32_t)clock_warp_lfo(
             position, (uint32_t)voice.field, field_blend_q16);
 
@@ -1048,11 +1125,14 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             for (uint32_t part = 0; part < voice.parts; ++part) {
                 uint32_t frequency = part_frequency(position, part,
                                                     field_blend_q16,
-                                                    spread_q16);
+                                                    spread_q16, shape_q16,
+                                                    root_hz);
                 voice.phase_increment[part] =
                     phase_increment_from_frequency(frequency);
                 voice.phase[part] += voice.phase_increment[part];
-                mixed += waveform_q15(voice.phase[part], part_mode(part));
+                mixed += waveform_q15(voice.phase[part],
+                                      part_mode(part, trig_mode,
+                                                trig_mix_q16));
             }
             if (voice.parts)
             mixed /= (int32_t)voice.parts;
@@ -1231,7 +1311,7 @@ void app_splash(void)
 static void visual_coefficients(int32_t *a, int32_t *b, int32_t *c,
                                 int32_t *d)
 {
-    int32_t shape = voice.shape;
+    int32_t shape = effective_shape_q16();
     uint32_t field = (uint32_t)voice.field;
     int32_t shape_scale = 65536 + qmul(shape, 42598);
 
@@ -1264,7 +1344,7 @@ static uint32_t nr_visual_phase(int32_t x, int32_t y, uint32_t part,
                                 uint32_t time_q16)
 {
     int32_t q = (x + y) / 2;
-    int32_t root_cycles = ((int32_t)voice.root * 65536) / 520;
+    int32_t root_cycles = (effective_root_hz() * 65536) / 520;
     uint32_t spread_step = 6554u +
         (uint32_t)qmul(24904, visual_spread_q16());
     uint32_t part_scale = 65536u + part * spread_step;
@@ -1299,6 +1379,8 @@ static int32_t nr_graph_surface(int32_t x, int32_t y)
     int32_t visible;
     int32_t polynomial;
     int32_t amplitude;
+    uint32_t trig_mode = effective_trig_mode();
+    int32_t trig_mix_q16 = effective_trig_mix_q16();
 
     visual_coefficients(&a, &b, &c, &d);
     ocean_phase = (uint32_t)qmul(q, 40632) << 16;
@@ -1311,7 +1393,9 @@ static int32_t nr_graph_surface(int32_t x, int32_t y)
     for (uint32_t part = 0; part < voice.parts; ++part) {
         uint32_t phase = nr_visual_phase(x, y, part, a, b, c, d,
                                          (uint32_t)time_q16);
-        int32_t wave = waveform_q15(phase, part_mode(part));
+        int32_t wave = waveform_q15(phase,
+                                    part_mode(part, trig_mode,
+                                              trig_mix_q16));
         int32_t weight = 58982 - (int32_t)part * 5243;
         total += qmul(wave, weight);
     }
@@ -1645,7 +1729,10 @@ static void draw_developer_page(void)
 
 static void draw_lfo_page(void)
 {
-    static const char *const destination[] = {"FIELD", "MOTION", "SPREAD"};
+    static const char *const destination[] = {
+        "FIELD", "MOTION", "SPREAD", "TRIG",
+        "SHAPE", "ROOT", "VAR", "FX MIX"
+    };
     uint32_t index = voice.lfo_page - 1u;
     const FmLfoControl *control = &voice.lfo_controls[index];
     char value[16], page_number[8], page_count[8];
@@ -1839,10 +1926,11 @@ int app_expect(const char *what, int *got)
     else if (same_text(what, "motion")) *got = voice.motion;
     else if (same_text(what, "spread")) *got = voice.spread;
     else if (same_text(what, "parts")) *got = voice.parts;
-    else if (same_text(what, "lfo_active"))
-        *got = lfo_slot_enabled(NRDLR_LFO_FIELD) &&
-               lfo_slot_enabled(NRDLR_LFO_MOTION) &&
-               lfo_slot_enabled(NRDLR_LFO_SPREAD);
+    else if (same_text(what, "lfo_active")) {
+        *got = 1;
+        for (uint32_t index = 0; index < NRDLR_LFO_COUNT; ++index)
+            *got = *got && lfo_slot_enabled(index);
+    }
     else if (same_text(what, "lfo_field"))
         *got = voice.lfo_values[NRDLR_LFO_FIELD];
     else if (same_text(what, "lfo_motion"))
@@ -1868,6 +1956,16 @@ int app_expect(const char *what, int *got)
         *got = voice.lfo_controls[NRDLR_LFO_MOTION].enabled;
     else if (same_text(what, "lfo3_enabled"))
         *got = voice.lfo_controls[NRDLR_LFO_SPREAD].enabled;
+    else if (same_text(what, "lfo4_enabled"))
+        *got = voice.lfo_controls[NRDLR_LFO_TRIG].enabled;
+    else if (same_text(what, "lfo5_enabled"))
+        *got = voice.lfo_controls[NRDLR_LFO_SHAPE].enabled;
+    else if (same_text(what, "lfo6_enabled"))
+        *got = voice.lfo_controls[NRDLR_LFO_ROOT].enabled;
+    else if (same_text(what, "lfo7_enabled"))
+        *got = voice.lfo_controls[NRDLR_LFO_VARIATION].enabled;
+    else if (same_text(what, "lfo8_enabled"))
+        *got = voice.lfo_controls[NRDLR_LFO_FX_MIX].enabled;
     else if (same_text(what, "lfo_rate"))
         *got = voice.lfo_page
             ? voice.lfo_controls[voice.lfo_page - 1u].rate : -1;

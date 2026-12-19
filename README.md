@@ -74,13 +74,14 @@ and the optional MIDI CC/LFO/page services at Foundation commit
 behavior, gate policy, LFO destinations, and future CC mappings remain
 product-owned.
 
-The current LFO experiment provides three independently controlled slots for
-field morph, motion, and spread. Press LFO to enter and cycle the pages; the
-current page number is rendered from the shared Foundation page-family
-descriptor, the LFO button remains lit, HOME exits, and SELECT toggles that
-slot on or off. K1 controls rate, K2 depth, K3 waveform, and K4 delay. All
-three LFOs boot OFF; the encoder values remain the base settings and enabled
-LFOs add bounded modulation in the audio path and matching display projection.
+The current LFO experiment provides eight independently controlled slots for
+field morph, motion, spread, trig mode, shape, root, trig variation, and Bit
+Crusher mix. Press LFO to enter and cycle the pages; the current page number is
+rendered from the shared Foundation page-family descriptor, the LFO button
+remains lit, HOME exits, and SELECT toggles that slot on or off. K1 controls
+rate, K2 depth, K3 waveform, and K4 delay. All eight LFOs boot OFF; the
+encoder values remain the base settings and enabled LFOs add bounded
+modulation in the audio path and matching display projection.
 The synchronized Foundation snapshot also provides normalized, delay-aware LFO
 controls and reusable page/renderer contracts. NRDLR's seven main parameters accept the documented
 CC 20–26 mappings; future LFO-specific CC mappings remain product-owned until
