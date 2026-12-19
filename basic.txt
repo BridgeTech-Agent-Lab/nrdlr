@@ -249,6 +249,21 @@ expect play_led_green 1
 expect play_led_red 0
 expect home_led 1
 expect lfo1_enabled 0
+midi B3 50 7F
+wait 30
+expect lfo1_enabled 1
+midi B3 51 7F
+wait 30
+expect lfo_rate 127
+midi B3 52 40
+wait 30
+expect lfo_depth 64
+midi B3 53 7F
+wait 30
+expect lfo_waveform 4
+midi B3 54 7F
+wait 30
+expect lfo_delay 127
 tap PLAY
 wait 30
 expect running 1

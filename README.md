@@ -84,9 +84,13 @@ rate, K2 depth, K3 waveform, and K4 delay. All eight LFOs boot OFF; the
 encoder values remain the base settings and enabled LFOs add bounded
 modulation in the audio path and matching display projection.
 The synchronized Foundation snapshot also provides normalized, delay-aware LFO
-controls and reusable page/renderer contracts. NRDLR's seven main parameters accept the documented
-CC 20–26 mappings; future LFO-specific CC mappings remain product-owned until
-listening tests are complete.
+controls and reusable page/renderer contracts. NRDLR's seven main parameters
+accept the documented CC 20–26 mappings. LFO controls use the product-owned
+CC range 80–119 in five-CC groups per slot: enable, rate, depth, waveform, and
+delay. Enable is OFF for 0–63 and ON for 64–127; rate, depth, and delay use
+the full 0–127 range; waveform divides the range into five equal choices
+(SINE, TRI, SAW+, SAW-, SQUARE). Slot 1 starts at CC 80, slot 2 at 85, and
+slot 8 at 115. All LFOs still boot OFF.
 
 The five continuous performer controls use 7-bit logical resolution (127
 steps, with Shape signed). The firmware expands those steps back into the

@@ -224,6 +224,13 @@ enum {
     NRDLR_CC_MOTION = 24u,
     NRDLR_CC_ROOT = 25u,
     NRDLR_CC_VARIATION = 26u,
+    NRDLR_LFO_CC_BASE = 80u,
+    NRDLR_LFO_CC_STRIDE = 5u,
+    NRDLR_LFO_CC_ENABLE = 0u,
+    NRDLR_LFO_CC_RATE = 1u,
+    NRDLR_LFO_CC_DEPTH = 2u,
+    NRDLR_LFO_CC_WAVEFORM = 3u,
+    NRDLR_LFO_CC_DELAY = 4u,
 };
 
 static const FmMidiCcRoute nrdlr_cc_routes[] = {
@@ -640,11 +647,53 @@ static void apply_control_values(void)
     voice.trig_mix = normalized_q16(voice.encoder_values[6]);
 }
 
+static int apply_lfo_midi_cc(const FmMidiMessage *message)
+{
+    uint32_t relative;
+    uint32_t index;
+    uint32_t parameter;
+    FmLfoControl *control;
+    FmLfo *lfo;
+
+    if (!message || message->status != 0xB0u ||
+        message->data1 < NRDLR_LFO_CC_BASE ||
+        message->data1 >= NRDLR_LFO_CC_BASE +
+                          NRDLR_LFO_COUNT * NRDLR_LFO_CC_STRIDE)
+        return 0;
+    relative = message->data1 - NRDLR_LFO_CC_BASE;
+    index = relative / NRDLR_LFO_CC_STRIDE;
+    parameter = relative % NRDLR_LFO_CC_STRIDE;
+    control = &voice.lfo_controls[index];
+    lfo = fm_lfo_bank_slot(&voice.lfos, index);
+    switch (parameter) {
+    case NRDLR_LFO_CC_ENABLE:
+        fm_lfo_control_set_enabled(control, lfo, message->data2 >= 64u);
+        break;
+    case NRDLR_LFO_CC_RATE:
+        fm_lfo_control_set_rate(control, lfo, message->data2);
+        break;
+    case NRDLR_LFO_CC_DEPTH:
+        fm_lfo_control_set_depth(control, lfo, message->data2);
+        break;
+    case NRDLR_LFO_CC_WAVEFORM:
+        fm_lfo_control_set_waveform(
+            control, lfo, (FmLfoWaveform)(((uint32_t)message->data2 * 5u) /
+                                          128u));
+        break;
+    default:
+        fm_lfo_control_set_delay(control, lfo, message->data2);
+        break;
+    }
+    return 1;
+}
+
 static void apply_midi_cc(const FmMidiMessage *message)
 {
     uint16_t control_id;
     int32_t value;
 
+    if (apply_lfo_midi_cc(message))
+        return;
     if (!fm_midi_cc_route_value(message, nrdlr_cc_routes,
                                 sizeof nrdlr_cc_routes /
                                     sizeof nrdlr_cc_routes[0],
@@ -1978,6 +2027,9 @@ int app_expect(const char *what, int *got)
     else if (same_text(what, "lfo_delay"))
         *got = voice.lfo_page
             ? voice.lfo_controls[voice.lfo_page - 1u].delay : -1;
+    else if (same_text(what, "lfo_waveform"))
+        *got = voice.lfo_page
+            ? voice.lfo_controls[voice.lfo_page - 1u].waveform : -1;
     else if (same_text(what, "midi_channel")) *got = voice.midi_channel;
     else if (same_text(what, "cc_seen")) *got = voice.cc_seen;
     else if (same_text(what, "cc_number")) *got = voice.cc_number;

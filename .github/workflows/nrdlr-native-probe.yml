@@ -308,6 +308,9 @@ jobs:
           grep -Fq 'nrdlr_cc_routes' nrdlr/app.c
           grep -Fq 'apply_midi_cc' nrdlr/app.c
           grep -Fq 'NRDLR_CC_VARIATION = 26u' nrdlr/app.c
+          grep -Fq 'NRDLR_LFO_CC_BASE = 80u' nrdlr/app.c
+          grep -Fq 'apply_lfo_midi_cc' nrdlr/app.c
+          grep -Fq 'expect lfo_waveform 4' nrdlr/tests/basic.txt
           grep -Fq 'FM_LFO_MAX = 16u' nrdlr/framework/lfo.h
           grep -Fq 'fm_lfo_sample' nrdlr/framework/lfo.h
           grep -Fq 'FM_LFO_DELAY_MAX_MS = 2000u' nrdlr/framework/lfo.h
