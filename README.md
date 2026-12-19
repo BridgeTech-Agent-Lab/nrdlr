@@ -86,7 +86,7 @@ measurements.
 
 The CI workflow builds a complete native package, exercises the engine,
 controls, display, and LED wave on the host, and assembles a checksum-verified
-handoff candidate. NRDLR v1.0.0 is intended for real FM-1 hardware and can be
+handoff candidate. NRDLR v1.0.2 is intended for real FM-1 hardware and can be
 installed or removed through the normal FM-1 firmware workflow.
 
 The canonical source repository is
