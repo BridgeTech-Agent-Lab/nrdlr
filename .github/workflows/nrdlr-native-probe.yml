@@ -298,6 +298,14 @@ jobs:
           grep -Fq 'fm_midi_cc_route_value' nrdlr/framework/cc.h
           grep -Fq 'FM_LFO_MAX = 16u' nrdlr/framework/lfo.h
           grep -Fq 'fm_lfo_sample' nrdlr/framework/lfo.h
+          grep -Fq '#include "framework/lfo.h"' nrdlr/app.c
+          grep -Fq 'FmLfoBank lfos' nrdlr/app.c
+          grep -Fq 'configure_lfos' nrdlr/app.c
+          grep -Fq 'effective_field_blend_q16' nrdlr/app.c
+          grep -Fq 'effective_motion_q16' nrdlr/app.c
+          grep -Fq 'effective_spread_q16' nrdlr/app.c
+          grep -Fq 'fm_lfo_bank_sample' nrdlr/app.c
+          grep -Fq 'expect lfo_active 1' nrdlr/tests/basic.txt
           grep -Fq '#include "touch.h"' nrdlr/app.c
           grep -Fq '#include "build_id.h"' nrdlr/app.c
           grep -Fq '#include "identity.h"' nrdlr/app.c
@@ -411,6 +419,8 @@ jobs:
               "native_fm1_base_packaging true\n"
               "nrdlr_drone_application true\n"
               "nrdlr_lfo_service_snapshot true\n"
+              "nrdlr_lfo_parameter_modulation_experiment true\n"
+              "nrdlr_lfo_field_motion_spread_destinations true\n"
               "nrdlr_moving_mathematical_field true\n"
               "nrdlr_phase_accumulator_parts true\n"
               "nrdlr_bounded_tangent true\n"

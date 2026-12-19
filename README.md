@@ -72,6 +72,12 @@ and the optional MIDI CC/LFO services at Foundation commit
 behavior, gate policy, LFO destinations, and future CC mappings remain
 product-owned.
 
+The current LFO experiment enables three subtle free-running sine LFOs for
+field morph, motion, and spread. The encoder values remain the base settings;
+the LFOs add bounded modulation in the audio path and in the matching display
+projection. Rates and depths are intentionally product-owned for now and will
+become explicit controls or CC destinations only after listening tests.
+
 The five continuous performer controls use 7-bit logical resolution (127
 steps, with Shape signed). The firmware expands those steps back into the
 high-resolution audio ranges internally. This keeps the full encoder travel

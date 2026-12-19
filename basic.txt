@@ -169,6 +169,7 @@ tap PLAY
 wait 150
 expect running 1
 expect audio_active 1
+expect lfo_active 1
 expect play_led_red 1
 expect play_led_green 0
 expect led_keys > 0
