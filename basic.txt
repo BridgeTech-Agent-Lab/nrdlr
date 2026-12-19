@@ -214,9 +214,7 @@ key 0 up
 wait 50
 expect note -1
 expect gate_sources 0
-expect gate_open 1
-tap PLAY
-wait 50
+expect gate_open 0
 expect running 0
 
 midi 93 3C 64
