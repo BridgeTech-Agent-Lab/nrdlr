@@ -301,6 +301,11 @@ jobs:
           grep -Fq 'BIT CRUSH' nrdlr/app.c
           grep -Fq 'draw_credits_page' nrdlr/app.c
           grep -Fq 'draw_midi_page' nrdlr/app.c
+          grep -Fq 'draw_stereo_page' nrdlr/app.c
+          grep -Fq 'nrdlr_stereo_width_control' nrdlr/app.c
+          grep -Fq 'bitcrusher_process_stereo' nrdlr/app.c
+          grep -Fq 'pan_gain_q15' nrdlr/app.c
+          grep -Fq 'NRDLR_PAGE_STEREO' nrdlr/app.c
           grep -Fq 'fm_standard_render_midi' nrdlr/app.c
           grep -Fq 'fm_standard_render_fx' nrdlr/app.c
           grep -Fq 'static void draw_fx_page' nrdlr/app.c
@@ -387,6 +392,8 @@ jobs:
           grep -Fq 'expect fx_page 1' nrdlr/tests/basic.txt
           grep -Fq 'expect credits_page 1' nrdlr/tests/basic.txt
           grep -Fq 'expect midi_page 1' nrdlr/tests/basic.txt
+          grep -Fq 'expect stereo_page 1' nrdlr/tests/basic.txt
+          grep -Fq 'expect stereo_width 0' nrdlr/tests/basic.txt
           grep -Fq 'expect cc_seen 1' nrdlr/tests/basic.txt
           grep -Fq 'midi B3 14 7F' nrdlr/tests/basic.txt
           grep -Fq 'expect field 7' nrdlr/tests/basic.txt

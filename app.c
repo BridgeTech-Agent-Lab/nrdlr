@@ -81,6 +81,7 @@ typedef struct {
     uint8_t held;
     uint8_t credits_page;
     uint8_t midi_page;
+    uint8_t stereo_page;
     uint8_t lfo_page;
     uint8_t midi_channel;
     uint8_t developer_ui;
@@ -89,6 +90,7 @@ typedef struct {
     uint8_t cc_seen;
     uint8_t cc_number;
     uint8_t cc_value;
+    uint8_t stereo_width;
     uint32_t touch_keys;
     FmPageController pages;
     uint8_t midi_notes[128];
@@ -99,7 +101,8 @@ typedef struct {
     FmLfoControl lfo_controls[NRDLR_LFO_COUNT];
     int32_t lfo_values[NRDLR_LFO_COUNT];
     FmFxShell fx;
-    int32_t crusher_sample;
+    int32_t crusher_sample_left;
+    int32_t crusher_sample_right;
     uint32_t crusher_hold_count;
     FmDisplayState display;
     FmLedFrame leds;
@@ -117,6 +120,10 @@ static const FmControlDescriptor nrdlr_controls[NRDLR_CONTROL_COUNT] = {
     {6, "K4", "variation", 0, 127, 30, FM_CONTROL_EDITABLE},
 };
 
+static const FmControlDescriptor nrdlr_stereo_width_control = {
+    502u, "WIDTH", "width", 0, 127, 0, FM_CONTROL_EDITABLE
+};
+
 enum {
     NRDLR_PAGE_MIDI = 1u,
     NRDLR_PAGE_FX = 2u,
@@ -128,6 +135,7 @@ enum {
     NRDLR_PAGE_LFO_6 = 8u,
     NRDLR_PAGE_LFO_7 = 9u,
     NRDLR_PAGE_LFO_8 = 10u,
+    NRDLR_PAGE_STEREO = 11u,
     NRDLR_PAGE_FAMILY_MIDI = 1u,
     NRDLR_PAGE_FAMILY_FX = 2u,
     NRDLR_PAGE_FAMILY_LFO = 3u,
@@ -136,6 +144,8 @@ enum {
 
 static const FmPageDescriptor nrdlr_pages[] = {
     {NRDLR_PAGE_MIDI, NRDLR_PAGE_FAMILY_MIDI, B_GLO, B_HOME,
+     FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
+    {NRDLR_PAGE_STEREO, NRDLR_PAGE_FAMILY_MIDI, B_GLO, B_HOME,
      FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
     {NRDLR_PAGE_FX, NRDLR_PAGE_FAMILY_FX, B_FX, B_HOME,
      FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
@@ -162,7 +172,8 @@ enum { NRDLR_PAGE_DESCRIPTOR_COUNT = sizeof nrdlr_pages /
 
 static void nrdlr_page_activate(uint8_t page)
 {
-    voice.midi_page = page == NRDLR_PAGE_MIDI;
+    voice.midi_page = page == NRDLR_PAGE_MIDI || page == NRDLR_PAGE_STEREO;
+    voice.stereo_page = page == NRDLR_PAGE_STEREO;
     voice.lfo_page = page >= NRDLR_PAGE_LFO_1 && page <= NRDLR_PAGE_LFO_8
         ? (uint8_t)(page - NRDLR_PAGE_LFO_1 + 1u) : 0u;
     if (page == NRDLR_PAGE_FX)
@@ -175,6 +186,7 @@ static void nrdlr_page_activate(uint8_t page)
 static void nrdlr_page_exit(void)
 {
     voice.midi_page = 0u;
+    voice.stereo_page = 0u;
     voice.lfo_page = 0u;
     fm_fx_shell_exit(&voice.fx);
     fm_page_controller_exit(&voice.pages);
@@ -309,6 +321,36 @@ static int32_t part_compensation_q16(uint32_t parts)
     if (parts > NRDLR_PART_LIMIT)
         parts = NRDLR_PART_LIMIT;
     return gain_q16[parts - 1u];
+}
+
+static int32_t pan_gain_q15(int32_t pan_q16, int toward)
+{
+    static const int32_t toward_gain[17] = {
+        23170, 24279, 25329, 26319, 27245, 28105, 28898, 29621,
+        30273, 30852, 31356, 31785, 32137, 32412, 32609, 32728, 32767
+    };
+    static const int32_t away_gain[17] = {
+        23170, 22005, 20787, 19519, 18204, 16846, 15446, 14010,
+        12539, 11039, 9512, 7962, 6393, 4808, 3212, 1608, 0
+    };
+    uint32_t magnitude = (uint32_t)(pan_q16 < 0 ? -pan_q16 : pan_q16);
+    uint32_t scaled = magnitude * 16u;
+    uint32_t index = scaled >> 16;
+    uint32_t fraction = scaled & 0xFFFFu;
+    const int32_t *table = toward ? toward_gain : away_gain;
+    int32_t a;
+    int32_t b;
+
+    if (index >= 16u)
+        return table[16];
+    a = table[index];
+    b = table[index + 1u];
+    return a + ((b - a) * (int32_t)fraction) / 65536;
+}
+
+static int32_t pan_product_q15(int32_t sample, int32_t gain)
+{
+    return (sample * gain) / 32768;
 }
 
 static int32_t lerp_q16(int32_t a, int32_t b, uint32_t amount)
@@ -737,28 +779,33 @@ static int32_t bitcrusher_quantize(int32_t sample, int32_t bits)
     return sample < 0 ? -magnitude : magnitude;
 }
 
-static int32_t bitcrusher_process(int32_t sample)
+static void bitcrusher_process_stereo(int32_t *left, int32_t *right)
 {
     int32_t bits = fm_fx_shell_value(&voice.fx, 0u);
     int32_t rate = effective_bitcrusher_rate();
     int32_t mix = fm_fx_shell_value(&voice.fx, 2u);
     int32_t level = fm_fx_shell_value(&voice.fx, 3u);
     uint32_t hold = 1u + ((uint32_t)rate * 63u) / 127u;
-    int32_t dry = sample;
-    int32_t wet;
+    int32_t dry_left;
+    int32_t dry_right;
 
-    if (!fm_fx_shell_enabled(&voice.fx))
-        return sample;
+    if (!left || !right || !fm_fx_shell_enabled(&voice.fx))
+        return;
 
     if (!voice.crusher_hold_count || voice.crusher_hold_count >= hold) {
-        voice.crusher_sample = bitcrusher_quantize(sample, bits);
+        voice.crusher_sample_left = bitcrusher_quantize(*left, bits);
+        voice.crusher_sample_right = bitcrusher_quantize(*right, bits);
         voice.crusher_hold_count = 1u;
     } else {
         ++voice.crusher_hold_count;
     }
-    wet = voice.crusher_sample;
-    sample = dry + ((wet - dry) * mix) / 127;
-    return (sample * level) / 127;
+    dry_left = *left;
+    dry_right = *right;
+    *left = (dry_left + ((voice.crusher_sample_left - dry_left) * mix) / 127)
+        * level / 127;
+    *right = (dry_right +
+              ((voice.crusher_sample_right - dry_right) * mix) / 127)
+        * level / 127;
 }
 
 static int32_t slew_parameter(int32_t current, int32_t target)
@@ -817,6 +864,7 @@ static void reset_parameters(void)
     voice.elapsed_samples = 0;
     voice.running = 0;
     voice.held = 0;
+    voice.stereo_width = 0u;
     for (uint32_t role = 0; role < NRDLR_CONTROL_COUNT; ++role)
         voice.encoder_values[role] = nrdlr_controls[role].initial;
     apply_control_values();
@@ -824,7 +872,8 @@ static void reset_parameters(void)
     voice.smooth_shape = voice.shape;
     voice.smooth_motion = voice.motion;
     voice.smooth_spread = voice.spread;
-    voice.crusher_sample = 0;
+    voice.crusher_sample_left = 0;
+    voice.crusher_sample_right = 0;
     voice.crusher_hold_count = 0;
     fm_lfo_bank_reset(&voice.lfos);
 }
@@ -856,7 +905,8 @@ static void nrldlr_panic(void)
     for (uint32_t note = 0; note < 128u; ++note)
         voice.midi_notes[note] = 0;
     voice.position_phase = 0;
-    voice.crusher_sample = 0;
+    voice.crusher_sample_left = 0;
+    voice.crusher_sample_right = 0;
     voice.crusher_hold_count = 0;
     for (uint32_t part = 0; part < NRDLR_PART_LIMIT; ++part) {
         voice.phase[part] = 0;
@@ -970,7 +1020,9 @@ static void drain_buttons(void)
             nrdlr_page_exit();
         else if (events.short_press & (1u << B_PLAY))
             voice.running = !voice.running;
-        else if (events.pressed & (1u << B_FX)) {
+        else if (events.pressed & (1u << B_GLO)) {
+            nrdlr_page_select(B_GLO);
+        } else if (events.pressed & (1u << B_FX)) {
             nrdlr_page_select(B_FX);
         } else if (events.pressed & (1u << B_LFO)) {
             nrdlr_page_select(B_LFO);
@@ -1056,9 +1108,15 @@ static void drain_encoders(void)
     if (voice.midi_page) {
         int32_t delta = fm_encoder_accelerated_delta(
             &voice.acceleration[EN_K1], plat_enc(EN_K1));
-        voice.midi_channel = (uint8_t)fm_control_clamp(
-            &nrdlr_midi_channel_control,
-            (int32_t)voice.midi_channel + delta);
+        if (voice.stereo_page) {
+            voice.stereo_width = (uint8_t)fm_control_clamp(
+                &nrdlr_stereo_width_control,
+                (int32_t)voice.stereo_width + delta);
+        } else {
+            voice.midi_channel = (uint8_t)fm_control_clamp(
+                &nrdlr_midi_channel_control,
+                (int32_t)voice.midi_channel + delta);
+        }
         return;
     }
     if (voice.fx.active) {
@@ -1161,6 +1219,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 
     for (uint32_t i = 0; i < n; ++i) {
         int32_t mixed = 0;
+        int32_t mixed_left = 0;
+        int32_t mixed_right = 0;
+        int32_t output_left;
+        int32_t output_right;
         uint32_t motion;
         uint32_t position = (uint32_t)(voice.position_phase >> 16);
         int32_t field_blend_q16;
@@ -1198,25 +1260,62 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 voice.phase_increment[part] =
                     phase_increment_from_frequency(frequency);
                 voice.phase[part] += voice.phase_increment[part];
-                mixed += waveform_q15(voice.phase[part],
-                                      part_mode(part, trig_mode,
-                                                trig_mix_q16));
+                {
+                    int32_t wave = waveform_q15(
+                        voice.phase[part],
+                        part_mode(part, trig_mode, trig_mix_q16));
+                    mixed += wave;
+                    if (voice.stereo_width) {
+                        int32_t position_q16 = voice.parts > 1u
+                            ? (int32_t)(((uint32_t)part * 131072u) /
+                                        (voice.parts - 1u)) - 65536
+                            : 0;
+                        int32_t pan_q16 = (position_q16 *
+                                           (int32_t)voice.stereo_width) / 127;
+                        int32_t left_gain = pan_gain_q15(
+                            pan_q16, pan_q16 <= 0);
+                        int32_t right_gain = pan_gain_q15(
+                            pan_q16, pan_q16 >= 0);
+                        mixed_left += pan_product_q15(wave, left_gain);
+                        mixed_right += pan_product_q15(wave, right_gain);
+                    }
+                }
             }
-            if (voice.parts)
-            mixed /= (int32_t)voice.parts;
+            if (voice.parts) {
+                mixed /= (int32_t)voice.parts;
+                if (voice.stereo_width) {
+                    mixed_left /= (int32_t)voice.parts;
+                    mixed_right /= (int32_t)voice.parts;
+                }
+            }
             voice.position_phase += q16_product_div_sample(motion, warp);
             voice.position_phase &= 0xFFFFFFFFu;
-            if (!gate_open())
+            if (!gate_open()) {
                 mixed = 0;
+                mixed_left = 0;
+                mixed_right = 0;
+            }
         } else {
             mixed = 0;
         }
-        mixed = bitcrusher_process(mixed);
-        mixed = qmul(mixed, part_compensation_q16(voice.parts));
-        mixed = (mixed * (int32_t)master) / 4096;
-        mixed *= 256;
-        lr[2 * i] = (int32_t)mixed;
-        lr[2 * i + 1] = (int32_t)mixed;
+        if (voice.stereo_width) {
+            output_left = mixed_left;
+            output_right = mixed_right;
+        } else {
+            output_left = mixed;
+            output_right = mixed;
+        }
+        bitcrusher_process_stereo(&output_left, &output_right);
+        output_left = qmul(output_left,
+                           part_compensation_q16(voice.parts));
+        output_right = qmul(output_right,
+                            part_compensation_q16(voice.parts));
+        output_left = (output_left * (int32_t)master) / 4096;
+        output_right = (output_right * (int32_t)master) / 4096;
+        output_left *= 256;
+        output_right *= 256;
+        lr[2 * i] = output_left;
+        lr[2 * i + 1] = output_right;
     }
 }
 
@@ -1651,6 +1750,34 @@ static void draw_midi_page(void)
     fm_standard_render_midi(&nrdlr_render_ops, &model);
 }
 
+static void draw_stereo_page(void)
+{
+    char value[16], page_number[8], page_count[8];
+    const char *mode = voice.stereo_width == 0u
+        ? "DUAL MONO" : voice.stereo_width >= 112u ? "HARD" : "MODERATE";
+    uint32_t bar = ((uint32_t)voice.stereo_width * 184u) / 127u;
+
+    cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, C_BLACK);
+    cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
+    cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
+    cv_text(28, 28, &FONT_B, "STEREO", NRDLR_LIME_COLOR);
+    nrdlr_page_strings(page_number, page_count);
+    fm_standard_render_page_indicator(&nrdlr_render_ops, page_number,
+                                      page_count);
+    cv_text(28, 70, &FONT_XS, "WIDTH", NRDLR_LABEL_COLOR);
+    int_text(voice.stereo_width, value);
+    cv_text(28, 92, &FONT_B, value, NRDLR_LIME_COLOR);
+    cv_text(82, 92, &FONT_XS, mode, NRDLR_LIME_COLOR);
+    cv_rect(28, 116, 184, 6, NRDLR_GRID_COLOR);
+    if (bar)
+        cv_rect(28, 116, (int32_t)bar, 6, NRDLR_ORANGE_COLOR);
+    cv_text(28, 148, &FONT_XS, "K1 WIDTH", NRDLR_LABEL_COLOR);
+    cv_text(28, 184, &FONT_XS, "0 DUAL MONO", NRDLR_LABEL_COLOR);
+    cv_text(28, 202, &FONT_XS, "127 HARD L/R", NRDLR_LABEL_COLOR);
+    cv_text(178, 218, &FONT_XS, "HOME EXIT", NRDLR_LABEL_COLOR);
+    cv_blit(0, 0);
+}
+
 static void draw_fx_page(void)
 {
     const FmFxDescriptor *effect = fm_fx_shell_selected(&voice.fx);
@@ -1852,6 +1979,8 @@ static void draw_ui(void)
     signature = fm_display_signature_mix(signature, voice.running);
     signature = fm_display_signature_mix(signature, voice.credits_page);
     signature = fm_display_signature_mix(signature, voice.midi_page);
+    signature = fm_display_signature_mix(signature, voice.stereo_page);
+    signature = fm_display_signature_mix(signature, voice.stereo_width);
     signature = fm_display_signature_mix(signature, voice.lfo_page);
     signature = fm_display_signature_mix(signature, voice.developer_ui);
     signature = fm_display_signature_mix(signature, voice.developer_page);
@@ -1903,7 +2032,10 @@ static void draw_ui(void)
         return;
     }
     if (voice.midi_page) {
-        draw_midi_page();
+        if (voice.stereo_page)
+            draw_stereo_page();
+        else
+            draw_midi_page();
         return;
     }
     if (voice.lfo_page) {
@@ -2016,6 +2148,8 @@ int app_expect(const char *what, int *got)
         *got = gate_open();
     else if (same_text(what, "credits_page")) *got = voice.credits_page;
     else if (same_text(what, "midi_page")) *got = voice.midi_page;
+    else if (same_text(what, "stereo_page")) *got = voice.stereo_page;
+    else if (same_text(what, "stereo_width")) *got = voice.stereo_width;
     else if (same_text(what, "lfo_page")) *got = voice.lfo_page;
     else if (same_text(what, "page_number")) *got = (int)nrdlr_page_number();
     else if (same_text(what, "page_count")) *got = (int)nrdlr_page_count();
