@@ -1656,7 +1656,7 @@ static void draw_lfo_page(void)
     cv_text(28, 28, &FONT_B, "LFO", NRDLR_LIME_COLOR);
     cv_text(82, 28, &FONT_B, destination[index], NRDLR_LIME_COLOR);
     nrdlr_page_strings(page_number, page_count);
-    fm_standard_render_page_indicator(&nrdlr_indicator_ops, page_number,
+    fm_standard_render_page_indicator(&nrdlr_render_ops, page_number,
                                       page_count);
     cv_text(28, 58, &FONT_XS, "ACTIVE", NRDLR_LABEL_COLOR);
     cv_text(82, 58, &FONT_B, control->enabled ? "ON" : "OFF",
