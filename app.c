@@ -93,6 +93,7 @@ typedef struct {
     uint8_t cc_value;
     uint8_t stereo_width;
     uint32_t touch_keys;
+    uint32_t touch_start_keys;
     FmPageController pages;
     uint8_t midi_notes[128];
     FmGestureRouter gestures;
@@ -880,6 +881,7 @@ static void reset_parameters(void)
     voice.position_phase = 0;
     voice.elapsed_samples = 0;
     voice.running = 0;
+    voice.touch_start_keys = 0;
     voice.held = 0;
     voice.stereo_width = 0u;
     for (uint32_t role = 0; role < NRDLR_CONTROL_COUNT; ++role)
@@ -918,6 +920,7 @@ static void configure_lfos(void)
 static void nrldlr_panic(void)
 {
     voice.running = 0;
+    voice.touch_start_keys = 0;
     voice.touch_keys = touch_keys();
     for (uint32_t note = 0; note < 128u; ++note)
         voice.midi_notes[note] = 0;
@@ -954,9 +957,21 @@ static int gate_source_active(void)
     return 0;
 }
 
+static int running_gate_source_active(void)
+{
+    if (voice.touch_keys & ~voice.touch_start_keys)
+        return 1;
+    for (uint32_t note = 0; note < 128u; ++note) {
+        if (voice.midi_notes[note])
+            return 1;
+    }
+    return 0;
+}
+
 static int gate_open(void)
 {
-    return voice.running ? !gate_source_active() : gate_source_active();
+    return voice.running ? !running_gate_source_active()
+                         : gate_source_active();
 }
 
 static void drain_midi(void)
@@ -973,10 +988,12 @@ static void drain_midi(void)
          * drone regardless of the selected MIDI channel. */
         if (fm_midi_is_start(&message) || fm_midi_is_continue(&message)) {
             voice.running = 1u;
+            voice.touch_start_keys = 0;
             continue;
         }
         if (fm_midi_is_stop(&message)) {
             voice.running = 0u;
+            voice.touch_start_keys = 0;
             continue;
         }
         if (fm_midi_is_panic(&message)) {
@@ -1003,7 +1020,14 @@ static void drain_midi(void)
 
 static void drain_touch(void)
 {
-    voice.touch_keys = touch_keys();
+    uint32_t previous = voice.touch_keys;
+    uint32_t current = touch_keys();
+    voice.touch_keys = current;
+    voice.touch_start_keys &= current;
+    if (!voice.running && (current & ~previous)) {
+        voice.running = 1u;
+        voice.touch_start_keys = current;
+    }
 }
 
 static void adjust_parts(uint32_t pressed)
@@ -1031,8 +1055,10 @@ static void drain_buttons(void)
     if (voice.lfo_page) {
         if (events.short_press & (1u << B_HOME))
             nrdlr_page_exit();
-        else if (events.short_press & (1u << B_PLAY))
+        else if (events.short_press & (1u << B_PLAY)) {
             voice.running = !voice.running;
+            voice.touch_start_keys = 0;
+        }
         else if (events.pressed & (1u << B_LFO))
             nrdlr_page_select(B_LFO);
         else if (events.pressed & (1u << B_GLO)) {
@@ -1046,8 +1072,10 @@ static void drain_buttons(void)
     if (voice.midi_page) {
         if (events.short_press & (1u << B_HOME))
             nrdlr_page_exit();
-        else if (events.short_press & (1u << B_PLAY))
+        else if (events.short_press & (1u << B_PLAY)) {
             voice.running = !voice.running;
+            voice.touch_start_keys = 0;
+        }
         else if (events.pressed & (1u << B_GLO)) {
             nrdlr_page_select(B_GLO);
         } else if (events.pressed & (1u << B_FX)) {
@@ -1061,8 +1089,10 @@ static void drain_buttons(void)
     if (voice.fx.active) {
         if (events.short_press & (1u << B_HOME))
             nrdlr_page_exit();
-        else if (events.short_press & (1u << B_PLAY))
+        else if (events.short_press & (1u << B_PLAY)) {
             voice.running = !voice.running;
+            voice.touch_start_keys = 0;
+        }
         else if (events.pressed & (1u << B_GLO)) {
             nrdlr_page_select(B_GLO);
         } else if (events.pressed & (1u << B_LFO)) {
@@ -1087,8 +1117,10 @@ static void drain_buttons(void)
         nrdlr_page_select(B_LFO);
         return;
     }
-    if (events.short_press & (1u << B_PLAY))
+    if (events.short_press & (1u << B_PLAY)) {
         voice.running = !voice.running;
+        voice.touch_start_keys = 0;
+    }
     if (events.short_press & (1u << B_SAVE))
         voice.held = !voice.held;
     if (events.short_press & (1u << B_HOME))
@@ -2175,7 +2207,7 @@ int app_expect(const char *what, int *got)
     else if (same_text(what, "dev_ui")) *got = voice.developer_ui;
     else if (same_text(what, "dev_page")) *got = voice.developer_page;
     else if (same_text(what, "gate_muted"))
-        *got = voice.running && gate_source_active();
+        *got = voice.running && running_gate_source_active();
     else if (same_text(what, "gate_open"))
         *got = gate_open();
     else if (same_text(what, "credits_page")) *got = voice.credits_page;

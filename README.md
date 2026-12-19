@@ -19,7 +19,9 @@ components as two digits each.
 The PLAY/STOP indicator is green while the drone is idle and red while it is
 running. PLAY starts and stops the field; a long PLAY press is panic. The
 keybed and accepted MIDI notes act as a gate: while the drone is running, a
-held source mutes it; while stopped, a held source opens the gate.
+held source mutes it; while stopped, a new key press starts the drone and the
+starting key does not mute it. A held source still opens the gate while the
+drone is stopped after an explicit stop.
 The mathematical-field animation and synchronized keybed light wave advance
 only while the drone is running, so the stopped display remains still.
 

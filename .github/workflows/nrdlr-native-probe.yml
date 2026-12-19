@@ -355,6 +355,9 @@ jobs:
           grep -Fq 'fm_midi_is_stop' nrdlr/app.c
           grep -Fq 'midi FA 00 00' nrdlr/tests/basic.txt
           grep -Fq 'midi FC 00 00' nrdlr/tests/basic.txt
+          grep -Fq 'touch_start_keys' nrdlr/app.c
+          grep -Fq 'running_gate_source_active' nrdlr/app.c
+          grep -Fq 'A new key press while stopped starts the drone' nrdlr/tests/basic.txt
           grep -Fq 'NRDLR_LFO_FX_RATE' nrdlr/app.c
           grep -Fq 'effective_bitcrusher_rate' nrdlr/app.c
           grep -Fq '"SHAPE", "ROOT", "VAR", "FX RATE"' nrdlr/app.c

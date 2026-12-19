@@ -224,6 +224,20 @@ wait 30
 expect gate_sources 0
 expect gate_open 0
 
+# A new key press while stopped starts the drone. The key that starts it is
+# not treated as a mute source; later key presses while running still mute it.
+key 1 down 100 0
+wait 100
+expect running 1
+expect gate_open 1
+expect gate_muted 0
+key 1 up
+wait 50
+expect running 1
+tap PLAY
+wait 50
+expect running 0
+
 # In the stopped state keys are only gate sources. Once PLAY starts the drone,
 # holding any key or accepted MIDI note mutes the running field until release.
 tap PLAY
