@@ -165,6 +165,8 @@ jobs:
           cp "$RUNNER_TEMP/nrdlr_version.h" fm1-base/nrdlr/version.h
           cp project/README.md fm1-base/nrdlr/README.md
           cp project/basic.txt fm1-base/nrdlr/tests/basic.txt
+          mkdir -p fm1-base/nrdlr/docs
+          cp project/docs/todo.md fm1-base/nrdlr/docs/todo.md
           mkdir -p fm1-base/nrdlr/framework
           mkdir -p fm1-base/nrdlr/ui
           cp project/ui/nrdlr_nerd_face_assets.h fm1-base/nrdlr/ui/nrdlr_nerd_face_assets.h
