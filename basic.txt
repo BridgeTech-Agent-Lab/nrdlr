@@ -126,6 +126,11 @@ expect field 7
 tap PLAY
 wait 30
 expect midi_page 0
+tap HOME
+wait 30
+expect field 0
+expect root 4324
+expect trig 2
 
 # The keybed is deliberately not a pitch source for the drone.
 key 0 down 100 0
