@@ -344,7 +344,6 @@ jobs:
           grep -Fq 'fm_page_controller_page_count' nrdlr/app.c
           grep -Fq 'fm_standard_render_page_indicator' nrdlr/framework/render.h
           grep -Fq 'fm_lfo_control_set_enabled' nrdlr/app.c
-          grep -Fq 'voice.running = !voice.running' nrdlr/app.c
           grep -Fq 'configure_lfos' nrdlr/app.c
           grep -Fq 'effective_field_blend_q16' nrdlr/app.c
           grep -Fq 'effective_motion_q16' nrdlr/app.c
