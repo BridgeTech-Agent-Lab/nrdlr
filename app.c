@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include "build_id.h"
 #include "framework/control.h"
+#include "framework/cc.h"
 #include "framework/display.h"
 #include "framework/encoder.h"
 #include "framework/fx.h"
@@ -108,6 +109,26 @@ static const FmControlDescriptor nrdlr_controls[NRDLR_CONTROL_COUNT] = {
 static const FmControlDescriptor nrdlr_midi_channel_control = {
     500u, "MIDI CH", "channel", NRDLR_MIDI_CHANNEL_MIN,
     NRDLR_MIDI_CHANNEL_MAX, NRDLR_MIDI_CHANNEL_MIN, FM_CONTROL_EDITABLE
+};
+
+enum {
+    NRDLR_CC_FIELD = 20u,
+    NRDLR_CC_TRIG = 21u,
+    NRDLR_CC_SHAPE = 22u,
+    NRDLR_CC_SPREAD = 23u,
+    NRDLR_CC_MOTION = 24u,
+    NRDLR_CC_ROOT = 25u,
+    NRDLR_CC_VARIATION = 26u,
+};
+
+static const FmMidiCcRoute nrdlr_cc_routes[] = {
+    {NRDLR_CC_FIELD, 0u},
+    {NRDLR_CC_TRIG, 1u},
+    {NRDLR_CC_SHAPE, 2u},
+    {NRDLR_CC_SPREAD, 3u},
+    {NRDLR_CC_MOTION, 4u},
+    {NRDLR_CC_ROOT, 5u},
+    {NRDLR_CC_VARIATION, 6u},
 };
 
 static const FmControlDescriptor bitcrusher_parameters[] = {
@@ -461,6 +482,23 @@ static void apply_control_values(void)
     voice.trig_mix = normalized_q16(voice.encoder_values[6]);
 }
 
+static void apply_midi_cc(const FmMidiMessage *message)
+{
+    uint16_t control_id;
+    int32_t value;
+
+    if (!fm_midi_cc_route_value(message, nrdlr_cc_routes,
+                                sizeof nrdlr_cc_routes /
+                                    sizeof nrdlr_cc_routes[0],
+                                nrdlr_controls, NRDLR_CONTROL_COUNT,
+                                &control_id, &value))
+        return;
+    if (control_id >= NRDLR_CONTROL_COUNT)
+        return;
+    voice.encoder_values[control_id] = value;
+    apply_control_values();
+}
+
 static int32_t bitcrusher_quantize(int32_t sample, int32_t bits)
 {
     int32_t step;
@@ -656,6 +694,7 @@ static void drain_midi(void)
             voice.cc_seen = 1u;
             voice.cc_number = message.data1;
             voice.cc_value = message.data2;
+            apply_midi_cc(&message);
             continue;
         }
         if (message.status == 0x90u && message.data2)

@@ -99,6 +99,30 @@ wait 30
 expect cc_seen 1
 expect cc_number 16
 expect cc_value 100
+midi B3 14 7F
+wait 30
+expect field 7
+midi B3 15 7F
+wait 30
+expect trig 3
+midi B3 16 00
+wait 30
+expect shape < 0
+midi B3 17 7F
+wait 30
+expect spread > 65000
+midi B3 18 7F
+wait 30
+expect motion > 65000
+midi B3 19 7F
+wait 30
+expect root 8000
+midi B3 1A 7F
+wait 30
+expect trig_mix > 65000
+midi B0 14 00
+wait 30
+expect field 7
 tap PLAY
 wait 30
 expect midi_page 0

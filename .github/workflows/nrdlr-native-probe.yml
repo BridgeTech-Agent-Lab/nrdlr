@@ -299,6 +299,9 @@ jobs:
           grep -Fq 'fm_midi_channel_allowed' nrdlr/app.c
           grep -Fq 'voice.cc_seen' nrdlr/app.c
           grep -Fq 'fm_midi_cc_route_value' nrdlr/framework/cc.h
+          grep -Fq 'nrdlr_cc_routes' nrdlr/app.c
+          grep -Fq 'apply_midi_cc' nrdlr/app.c
+          grep -Fq 'NRDLR_CC_VARIATION = 26u' nrdlr/app.c
           grep -Fq 'FM_LFO_MAX = 16u' nrdlr/framework/lfo.h
           grep -Fq 'fm_lfo_sample' nrdlr/framework/lfo.h
           grep -Fq 'FM_LFO_DELAY_MAX_MS = 2000u' nrdlr/framework/lfo.h
@@ -348,6 +351,9 @@ jobs:
           grep -Fq 'expect credits_page 1' nrdlr/tests/basic.txt
           grep -Fq 'expect midi_page 1' nrdlr/tests/basic.txt
           grep -Fq 'expect cc_seen 1' nrdlr/tests/basic.txt
+          grep -Fq 'midi B3 14 7F' nrdlr/tests/basic.txt
+          grep -Fq 'expect field 7' nrdlr/tests/basic.txt
+          grep -Fq 'expect trig_mix > 65000' nrdlr/tests/basic.txt
           grep -Fq 'expect fx_param0 10' nrdlr/tests/basic.txt
           grep -Fq 'expect fx_enabled 0' nrdlr/tests/basic.txt
           grep -Fq 'expect fx_enabled 1' nrdlr/tests/basic.txt

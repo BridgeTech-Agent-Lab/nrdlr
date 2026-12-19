@@ -49,6 +49,7 @@ four parts, and Trig Variation 30.
 | ALGO | Trig Function (sine, cosine, bounded tangent, mixed) |
 | PRESET | Shape (−1…+1) |
 | OCT− / OCT+ | Parts down / up (1–8), including on MIDI and FX pages |
+| MIDI CC 20–26 | Field, trig, shape, spread, motion, root, and trig variation |
 | PLAY/STOP | Start / stop |
 | SAVE | Hold / release parameter updates |
 | HOME | Reset defaults |
@@ -76,8 +77,9 @@ The current LFO experiment enables three subtle free-running sine LFOs for
 field morph, motion, and spread. The encoder values remain the base settings;
 the LFOs add bounded modulation in the audio path and in the matching display
 projection. The synchronized Foundation snapshot now also provides normalized
-delay-aware LFO controls; NRDLR rates, depths, destinations, and future CC
-mappings remain product-owned until listening tests are complete.
+delay-aware LFO controls. NRDLR's seven main parameters accept the documented
+CC 20–26 mappings; LFO rates, depths, destinations, and future LFO-specific
+CC mappings remain product-owned until listening tests are complete.
 
 The five continuous performer controls use 7-bit logical resolution (127
 steps, with Shape signed). The firmware expands those steps back into the
