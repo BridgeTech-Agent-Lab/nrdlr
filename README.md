@@ -62,9 +62,10 @@ four parts, and Trig Variation 30.
 | HOME | Exit the active page |
 | long PLAY/STOP | Panic |
 
-The GLO family has two pages. GLO 1/2 is MIDI management; GLO 2/2 is Stereo
-Width, with K1 ranging from dual-mono at 0 through moderate spread to hard
-left/right placement at 127. Width 0 preserves the previous dual-mono output.
+The GLO family has two pages. GLO 1/2 is Stereo Width, with SELECT ranging
+from dual-mono at 0 through moderate spread to hard left/right placement at
+127. GLO 2/2 is MIDI management, with K1 selecting the MIDI channel. Width 0
+preserves the previous dual-mono output.
 
 The CI workflow builds a complete native package, exercises the engine,
 controls, display, and LED wave on the host, and assembles a checksum-verified

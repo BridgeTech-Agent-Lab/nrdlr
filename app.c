@@ -143,9 +143,9 @@ enum {
 };
 
 static const FmPageDescriptor nrdlr_pages[] = {
-    {NRDLR_PAGE_MIDI, NRDLR_PAGE_FAMILY_MIDI, B_GLO, B_HOME,
-     FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
     {NRDLR_PAGE_STEREO, NRDLR_PAGE_FAMILY_MIDI, B_GLO, B_HOME,
+     FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
+    {NRDLR_PAGE_MIDI, NRDLR_PAGE_FAMILY_MIDI, B_GLO, B_HOME,
      FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
     {NRDLR_PAGE_FX, NRDLR_PAGE_FAMILY_FX, B_FX, B_HOME,
      FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
@@ -1106,13 +1106,15 @@ static void drain_encoders(void)
         return;
     }
     if (voice.midi_page) {
-        int32_t delta = fm_encoder_accelerated_delta(
-            &voice.acceleration[EN_K1], plat_enc(EN_K1));
         if (voice.stereo_page) {
+            int32_t delta = fm_encoder_accelerated_delta(
+                &voice.acceleration[EN_SELECT], plat_enc(EN_SELECT));
             voice.stereo_width = (uint8_t)fm_control_clamp(
                 &nrdlr_stereo_width_control,
                 (int32_t)voice.stereo_width + delta);
         } else {
+            int32_t delta = fm_encoder_accelerated_delta(
+                &voice.acceleration[EN_K1], plat_enc(EN_K1));
             voice.midi_channel = (uint8_t)fm_control_clamp(
                 &nrdlr_midi_channel_control,
                 (int32_t)voice.midi_channel + delta);
