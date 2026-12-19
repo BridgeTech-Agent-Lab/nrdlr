@@ -313,6 +313,7 @@ jobs:
           grep -Fq 'lfo_page' nrdlr/app.c
           grep -Fq 'draw_lfo_page' nrdlr/app.c
           grep -Fq 'fm_lfo_control_set_enabled' nrdlr/app.c
+          grep -Fq 'voice.running = !voice.running' nrdlr/app.c
           grep -Fq 'configure_lfos' nrdlr/app.c
           grep -Fq 'effective_field_blend_q16' nrdlr/app.c
           grep -Fq 'effective_motion_q16' nrdlr/app.c

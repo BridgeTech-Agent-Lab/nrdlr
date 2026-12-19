@@ -744,6 +744,8 @@ static void drain_buttons(void)
     if (voice.lfo_page) {
         if (events.short_press & (1u << B_HOME))
             voice.lfo_page = 0u;
+        else if (events.short_press & (1u << B_PLAY))
+            voice.running = !voice.running;
         else if (events.pressed & (1u << B_LFO))
             voice.lfo_page = (voice.lfo_page % NRDLR_LFO_COUNT) + 1u;
         else if (events.pressed & (1u << B_GLO)) {
@@ -759,6 +761,8 @@ static void drain_buttons(void)
     if (voice.midi_page) {
         if (events.short_press & (1u << B_HOME))
             voice.midi_page = 0u;
+        else if (events.short_press & (1u << B_PLAY))
+            voice.running = !voice.running;
         else if (events.pressed & (1u << B_FX)) {
             voice.midi_page = 0u;
             fm_fx_shell_enter(&voice.fx);
@@ -772,6 +776,8 @@ static void drain_buttons(void)
     if (voice.fx.active) {
         if (events.short_press & (1u << B_HOME))
             fm_fx_shell_exit(&voice.fx);
+        else if (events.short_press & (1u << B_PLAY))
+            voice.running = !voice.running;
         else if (events.pressed & (1u << B_GLO)) {
             fm_fx_shell_exit(&voice.fx);
             voice.midi_page = 1u;
