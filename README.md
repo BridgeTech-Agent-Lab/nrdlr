@@ -20,6 +20,8 @@ The PLAY/STOP indicator is green while the drone is idle and red while it is
 running. PLAY starts and stops the field; a long PLAY press is panic. The
 keybed and accepted MIDI notes act as a gate: while the drone is running, a
 held source mutes it; while stopped, a held source opens the gate.
+The mathematical-field animation and synchronized keybed light wave advance
+only while the drone is running, so the stopped display remains still.
 
 NRDLR also includes the Foundation FX shell. Press FX to open the compact FX
 page; press HOME to exit, SELECT to enable or disable the selected effect, SEL
