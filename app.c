@@ -7,7 +7,7 @@
 #include "framework/cc.h"
 #include "framework/display.h"
 #include "framework/encoder.h"
-#include "framework/foundation_library/bitcrusher.h"
+#include "foundation_library/bitcrusher.h"
 #include "framework/fx.h"
 #include "framework/gesture.h"
 #include "framework/led.h"

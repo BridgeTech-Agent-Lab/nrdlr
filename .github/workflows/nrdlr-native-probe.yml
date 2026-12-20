@@ -178,7 +178,7 @@ jobs:
           mkdir -p fm1-base/nrdlr/docs
           cp project/docs/todo.md fm1-base/nrdlr/docs/todo.md
           mkdir -p fm1-base/nrdlr/framework
-          mkdir -p fm1-base/nrdlr/framework/foundation_library
+          mkdir -p fm1-base/nrdlr/foundation_library
           mkdir -p fm1-base/nrdlr/ui
           cp project/ui/nrdlr_nerd_face_assets.h fm1-base/nrdlr/ui/nrdlr_nerd_face_assets.h
           cp project/ui/nrdlr_splash_assets.h fm1-base/nrdlr/ui/nrdlr_splash_assets.h
@@ -196,8 +196,8 @@ jobs:
           cp project/framework/credits.h fm1-base/nrdlr/framework/credits.h
           cp project/framework/page.h fm1-base/nrdlr/framework/page.h
           cp project/framework/render.h fm1-base/nrdlr/framework/render.h
-          cp foundation-library/include/foundation_library/effect.h fm1-base/nrdlr/framework/foundation_library/effect.h
-          cp foundation-library/include/foundation_library/bitcrusher.h fm1-base/nrdlr/framework/foundation_library/bitcrusher.h
+          cp foundation-library/include/foundation_library/effect.h fm1-base/nrdlr/foundation_library/effect.h
+          cp foundation-library/include/foundation_library/bitcrusher.h fm1-base/nrdlr/foundation_library/bitcrusher.h
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -313,7 +313,7 @@ jobs:
           grep -Fq 'fm_fx_shell_set_enabled' nrdlr/app.c
           grep -Fq 'fm_fx_shell_enabled' nrdlr/framework/fx.h
           grep -Fq 'fm_fx_shell_set_enabled' nrdlr/framework/fx.h
-          grep -Fq '#include "framework/foundation_library/bitcrusher.h"' nrdlr/app.c
+          grep -Fq '#include "foundation_library/bitcrusher.h"' nrdlr/app.c
           grep -Fq 'foundation_library_bitcrusher_process' nrdlr/app.c
           grep -Fq 'FoundationLibraryBitCrusher crusher' nrdlr/app.c
           grep -Fq 'BIT CRUSH' nrdlr/app.c
@@ -433,8 +433,8 @@ jobs:
           grep -Fq 'expect fx_enabled 0' nrdlr/tests/basic.txt
           grep -Fq 'expect fx_enabled 1' nrdlr/tests/basic.txt
           test -s nrdlr/framework/fx.h
-          test -s nrdlr/framework/foundation_library/effect.h
-          test -s nrdlr/framework/foundation_library/bitcrusher.h
+          test -s nrdlr/foundation_library/effect.h
+          test -s nrdlr/foundation_library/bitcrusher.h
           test -s nrdlr/framework/cc.h
           test -s nrdlr/framework/lfo.h
           test -s nrdlr/framework/credits.h
