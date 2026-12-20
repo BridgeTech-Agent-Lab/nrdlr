@@ -1904,7 +1904,7 @@ static void draw_credits_page(void)
     cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
     cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
     cv_text(28, 28, &FONT_B, "NRDLR", NRDLR_LIME_COLOR);
-    cv_text(130, 28, &FONT_XS, "VERSION 1.0", NRDLR_LABEL_COLOR);
+    cv_text(130, 28, &FONT_XS, NRDLR_VERSION_LABEL, NRDLR_LABEL_COLOR);
     draw_nrdlr_nerd_face(156, 88);
     cv_text(28, 66, &FONT_XS, "MADE BY", NRDLR_LABEL_COLOR);
     cv_text(28, 86, &FONT_B, "HAZE ANDERSON", NRDLR_LIME_COLOR);
@@ -1912,6 +1912,8 @@ static void draw_credits_page(void)
     cv_text(28, 142, &FONT_B, "FM1-BASE", NRDLR_LIME_COLOR);
     cv_text(28, 174, &FONT_XS, "CHARLES VESTAL / MPL-2.0", NRDLR_LABEL_COLOR);
     cv_text(28, 202, &FONT_XS, "INDEPENDENT PROJECT", NRDLR_LABEL_COLOR);
+    cv_text(28, 218, &FONT_XS, "ID", NRDLR_LABEL_COLOR);
+    cv_text(48, 218, &FONT_XS, NRDLR_PACKAGE_ID, NRDLR_LIME_COLOR);
     cv_blit(0, 0);
 }
 

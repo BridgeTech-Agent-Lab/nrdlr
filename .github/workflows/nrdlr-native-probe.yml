@@ -377,6 +377,8 @@ jobs:
           grep -Fq '#include "version.h"' nrdlr/app.c
           grep -Fq 'NRDLR_BUILD_LABEL' nrdlr/app.c
           grep -Fq 'NRDLR_PACKAGE_ID' nrdlr/app.c
+          grep -Fq 'cv_text(28, 218, &FONT_XS, "ID"' nrdlr/app.c
+          grep -Fq 'cv_text(48, 218, &FONT_XS, NRDLR_PACKAGE_ID' nrdlr/app.c
           grep -Fq '#define NRDLR_BUILD_ID "g' nrdlr/build_id.h
           grep -Fq '#define NRDLR_PACKAGE_ID "FM-1_7267' nrdlr/identity.h
           grep -Fq '#define NRDLR_VERSION_LABEL "VERSION: " NRDLR_VERSION' nrdlr/version.h
