@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="NRDLR MIDI Continuous Controller quick reference for the M-VAVE FM-1.">
+  <title>NRDLR MIDI CC Reference</title>
+</head>
+<body>
+  <header>
+    <p>M-VAVE FM-1 community firmware</p>
+    <h1>NRDLR MIDI CC Reference</h1>
+    <p>A quick visual reference for NRDLR v1.0.3</p>
+    <nav aria-label="Reference sections">
+      <a href="#quick-map">Quick map</a>
+      <a href="#main">Main parameters</a>
+      <a href="#lfos">Eight LFOs</a>
+      <a href="#values">Value ranges</a>
+      <a href="#transport">Transport and notes</a>
+      <a href="nrdlr-manual.html">Full manual</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="quick-map">
+      <h2>Quick map</h2>
+      <p>
+        NRDLR listens for CC messages on the MIDI channel selected on the GLO
+        MIDI page. Every mapped controller uses the standard MIDI value range
+        0–127. Use the tables below directly from a controller or sequencer;
+        no arithmetic is required.
+      </p>
+      <table>
+        <thead>
+          <tr><th>What you want to control</th><th>CC range</th><th>How many CCs</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>NRDLR mathematical-field parameters</td><td>20–26</td><td>7</td></tr>
+          <tr><td>LFO 1 · Field</td><td>80–84</td><td>5</td></tr>
+          <tr><td>LFO 2 · Motion</td><td>85–89</td><td>5</td></tr>
+          <tr><td>LFO 3 · Spread</td><td>90–94</td><td>5</td></tr>
+          <tr><td>LFO 4 · Trig</td><td>95–99</td><td>5</td></tr>
+          <tr><td>LFO 5 · Shape</td><td>100–104</td><td>5</td></tr>
+          <tr><td>LFO 6 · Root</td><td>105–109</td><td>5</td></tr>
+          <tr><td>LFO 7 · Trig Variation</td><td>110–114</td><td>5</td></tr>
+          <tr><td>LFO 8 · Bit Crusher RATE</td><td>115–119</td><td>5</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="main">
+      <h2>Main NRDLR parameters · CC 20–26</h2>
+      <table>
+        <thead>
+          <tr><th>CC</th><th>Parameter</th><th>Controller values</th><th>Destination</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>20</td><td>Field</td><td>0–7</td><td>ARC, DESCENT, ASCENT, FOLD, DRIFT, ORBIT, CASCADE, CLOUD</td></tr>
+          <tr><td>21</td><td>Trig</td><td>0–3</td><td>SINE, COS, TAN, MIX</td></tr>
+          <tr><td>22</td><td>Shape</td><td>0–127</td><td>Signed shape from −64 through 63</td></tr>
+          <tr><td>23</td><td>Spread</td><td>0–127</td><td>Normalized spread</td></tr>
+          <tr><td>24</td><td>Motion</td><td>0–127</td><td>Exponential motion/clock range, approximately 0.05–12,000 Hz</td></tr>
+          <tr><td>25</td><td>Root</td><td>0–127</td><td>Root frequency, 80–8,000 Hz</td></tr>
+          <tr><td>26</td><td>Trig Variation</td><td>0–127</td><td>Normalized variation between the active part waveforms</td></tr>
+        </tbody>
+      </table>
+      <p>
+        These are product-specific mappings. They do not redefine General
+        MIDI controller meanings globally.
+      </p>
+    </section>
+
+    <section id="lfos">
+      <h2>Eight LFOs · five CCs per slot</h2>
+      <p>
+        Every LFO uses the same five-control order:
+        <strong>Enable, Rate, Depth, Waveform, Delay</strong>. The first CC in
+        each row enables or disables the slot; the remaining four adjust its
+        settings.
+      </p>
+      <table>
+        <thead>
+          <tr><th>LFO page</th><th>Destination</th><th>Enable</th><th>Rate</th><th>Depth</th><th>Waveform</th><th>Delay</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1/8</td><td>Field morph</td><td>80</td><td>81</td><td>82</td><td>83</td><td>84</td></tr>
+          <tr><td>2/8</td><td>Motion</td><td>85</td><td>86</td><td>87</td><td>88</td><td>89</td></tr>
+          <tr><td>3/8</td><td>Spread</td><td>90</td><td>91</td><td>92</td><td>93</td><td>94</td></tr>
+          <tr><td>4/8</td><td>Trig mode</td><td>95</td><td>96</td><td>97</td><td>98</td><td>99</td></tr>
+          <tr><td>5/8</td><td>Shape</td><td>100</td><td>101</td><td>102</td><td>103</td><td>104</td></tr>
+          <tr><td>6/8</td><td>Root</td><td>105</td><td>106</td><td>107</td><td>108</td><td>109</td></tr>
+          <tr><td>7/8</td><td>Trig Variation</td><td>110</td><td>111</td><td>112</td><td>113</td><td>114</td></tr>
+          <tr><td>8/8</td><td>Bit Crusher RATE</td><td>115</td><td>116</td><td>117</td><td>118</td><td>119</td></tr>
+        </tbody>
+      </table>
+      <p>
+        All eight LFOs boot OFF. LFO 8 affects Bit Crusher RATE only while the
+        Bit Crusher is enabled. From the FX page, pressing LFO jumps directly
+        to the LFO 8 page.
+      </p>
+    </section>
+
+    <section id="values">
+      <h2>LFO value ranges</h2>
+      <table>
+        <thead><tr><th>Control</th><th>Value range</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td>Enable</td><td>0–63</td><td>OFF</td></tr>
+          <tr><td>Enable</td><td>64–127</td><td>ON</td></tr>
+          <tr><td>Rate</td><td>0–127</td><td>Normalized LFO rate</td></tr>
+          <tr><td>Depth</td><td>0–127</td><td>Normalized modulation depth</td></tr>
+          <tr><td>Delay</td><td>0–127</td><td>Normalized delay, up to approximately 2 seconds</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Waveform bands</h3>
+      <table>
+        <thead><tr><th>CC value</th><th>Waveform</th></tr></thead>
+        <tbody>
+          <tr><td>0–25</td><td>SINE</td></tr>
+          <tr><td>26–51</td><td>TRI</td></tr>
+          <tr><td>52–76</td><td>SAW+</td></tr>
+          <tr><td>77–102</td><td>SAW−</td></tr>
+          <tr><td>103–127</td><td>SQUARE</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Quick examples</h3>
+      <table>
+        <thead><tr><th>Goal</th><th>Send</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td>Enable LFO 1</td><td>CC 80 = 127</td><td>LFO 1 / Field turns ON</td></tr>
+          <tr><td>Disable LFO 5</td><td>CC 100 = 0</td><td>LFO 5 / Shape turns OFF</td></tr>
+          <tr><td>Set LFO 5 depth</td><td>CC 102 = 96</td><td>LFO 5 / Shape depth becomes 96</td></tr>
+          <tr><td>Set LFO 8 to SQUARE</td><td>CC 118 = 127</td><td>LFO 8 / Bit Crusher RATE uses SQUARE</td></tr>
+          <tr><td>Set LFO 8 delay</td><td>CC 119 = 64</td><td>LFO 8 receives approximately half-scale delay</td></tr>
+          <tr><td>Set the root directly</td><td>CC 25 = 80</td><td>Root moves to the corresponding point in the 80–8,000 Hz range</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="transport">
+      <h2>Transport, notes, and unmapped controls</h2>
+      <table>
+        <thead><tr><th>Message or function</th><th>Behavior</th></tr></thead>
+        <tbody>
+          <tr><td>MIDI Start</td><td>Start the latched drone</td></tr>
+          <tr><td>MIDI Continue</td><td>Start or continue the latched drone</td></tr>
+          <tr><td>MIDI Stop</td><td>Stop the drone</td></tr>
+          <tr><td>MIDI note-on/off</td><td>Gate sources; notes do not determine pitch or start transport</td></tr>
+          <tr><td>CC 120 / CC 123</td><td>All Sound Off / All Notes Off panic handling</td></tr>
+          <tr><td>Parts</td><td>No MIDI CC assignment; use OCT− / OCT+</td></tr>
+          <tr><td>Stereo Width</td><td>No MIDI CC assignment; use the GLO Stereo Width page</td></tr>
+          <tr><td>Bit Crusher BITS, MIX, LEVEL</td><td>No direct MIDI CC assignment; use the FX page</td></tr>
+          <tr><td>Page navigation and MIDI channel</td><td>No MIDI CC assignment</td></tr>
+        </tbody>
+      </table>
+      <p>
+        CC 120–127 remain reserved for MIDI channel-mode and panic-related
+        handling. NRDLR accepts parameter CCs on the selected MIDI channel;
+        realtime transport is handled globally before channel filtering.
+      </p>
+    </section>
+
+    <section id="notes">
+      <h2>Notes for performers</h2>
+      <ul>
+        <li>Keep a controller or sequencer on the channel selected on the GLO MIDI page.</li>
+        <li>Enable an LFO before judging its modulation; all slots boot OFF.</li>
+        <li>Use the MIDI page display to confirm the last received CC number and value.</li>
+        <li>Use LFO 8 for Bit Crusher RATE modulation; the other Bit Crusher controls remain local.</li>
+        <li>For the full instrument behavior, see the <a href="nrdlr-manual.html">NRDLR User Manual</a>.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

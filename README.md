@@ -8,7 +8,9 @@ each active part accumulates phase, selects a bounded trigonometric waveform,
 and contributes to the output while the keybed remains unused for pitch input.
 
 The [NRDLR user manual](docs/nrdlr-manual.html) documents the complete
-interface, MIDI, LFO, effects, page, and installation behavior.
+interface, MIDI, LFO, effects, page, and installation behavior. The
+[MIDI CC quick reference](docs/nrdlr-midi-cc.html) provides a visual mapping
+for the main parameters and all eight LFOs.
 
 The keybed is deliberately not a pitch source. Its LEDs are used as a visual
 wave. A single illuminated key travels
@@ -138,5 +140,6 @@ steps, with Shape signed). The firmware expands those steps back into the
 high-resolution audio ranges internally. This keeps the full encoder travel
 within a few turns while retaining the engine's fixed-point precision.
 
-The complete MIDI CC contract is documented in
-[`docs/nrdlr-midi-cc.md`](docs/nrdlr-midi-cc.md).
+The complete MIDI CC contract is documented in the
+[NRDLR MIDI CC quick reference](docs/nrdlr-midi-cc.html), with the Markdown
+source retained in [`docs/nrdlr-midi-cc.md`](docs/nrdlr-midi-cc.md).
