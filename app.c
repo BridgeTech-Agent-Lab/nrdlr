@@ -7,6 +7,7 @@
 #include "framework/cc.h"
 #include "framework/display.h"
 #include "framework/encoder.h"
+#include "framework/foundation_library/bitcrusher.h"
 #include "framework/fx.h"
 #include "framework/gesture.h"
 #include "framework/led.h"
@@ -103,9 +104,7 @@ typedef struct {
     FmLfoControl lfo_controls[NRDLR_LFO_COUNT];
     int32_t lfo_values[NRDLR_LFO_COUNT];
     FmFxShell fx;
-    int32_t crusher_sample_left;
-    int32_t crusher_sample_right;
-    uint32_t crusher_hold_count;
+    FoundationLibraryBitCrusher crusher;
     FmDisplayState display;
     FmLedFrame leds;
 } NrdlrVoice;
@@ -782,21 +781,6 @@ static void apply_midi_cc(const FmMidiMessage *message)
     apply_control_values();
 }
 
-static int32_t bitcrusher_quantize(int32_t sample, int32_t bits)
-{
-    int32_t step;
-    int32_t magnitude;
-
-    if (bits >= 16)
-        return sample;
-    if (bits < 1)
-        bits = 1;
-    step = 1 << (16 - bits);
-    magnitude = sample < 0 ? -sample : sample;
-    magnitude = ((magnitude + step / 2) / step) * step;
-    return sample < 0 ? -magnitude : magnitude;
-}
-
 static void bitcrusher_process_stereo(int32_t *left, int32_t *right)
 {
     int32_t bits = fm_fx_shell_value(&voice.fx, 0u);
@@ -804,26 +788,15 @@ static void bitcrusher_process_stereo(int32_t *left, int32_t *right)
     int32_t mix = fm_fx_shell_value(&voice.fx, 2u);
     int32_t level = fm_fx_shell_value(&voice.fx, 3u);
     uint32_t hold = 1u + ((uint32_t)rate * 63u) / 127u;
-    int32_t dry_left;
-    int32_t dry_right;
 
     if (!left || !right || !fm_fx_shell_enabled(&voice.fx))
         return;
 
-    if (!voice.crusher_hold_count || voice.crusher_hold_count >= hold) {
-        voice.crusher_sample_left = bitcrusher_quantize(*left, bits);
-        voice.crusher_sample_right = bitcrusher_quantize(*right, bits);
-        voice.crusher_hold_count = 1u;
-    } else {
-        ++voice.crusher_hold_count;
-    }
-    dry_left = *left;
-    dry_right = *right;
-    *left = (dry_left + ((voice.crusher_sample_left - dry_left) * mix) / 127)
-        * level / 127;
-    *right = (dry_right +
-              ((voice.crusher_sample_right - dry_right) * mix) / 127)
-        * level / 127;
+    voice.crusher.bits = (uint8_t)bits;
+    voice.crusher.sample_hold = (uint8_t)hold;
+    voice.crusher.mix = (uint8_t)mix;
+    voice.crusher.level = (uint8_t)level;
+    foundation_library_bitcrusher_process(&voice.crusher, left, right, 1u);
 }
 
 static int32_t slew_parameter(int32_t current, int32_t target)
@@ -891,9 +864,7 @@ static void reset_parameters(void)
     voice.smooth_shape = voice.shape;
     voice.smooth_motion = voice.motion;
     voice.smooth_spread = voice.spread;
-    voice.crusher_sample_left = 0;
-    voice.crusher_sample_right = 0;
-    voice.crusher_hold_count = 0;
+    foundation_library_bitcrusher_reset(&voice.crusher);
     fm_lfo_bank_reset(&voice.lfos);
 }
 
@@ -925,9 +896,7 @@ static void nrldlr_panic(void)
     for (uint32_t note = 0; note < 128u; ++note)
         voice.midi_notes[note] = 0;
     voice.position_phase = 0;
-    voice.crusher_sample_left = 0;
-    voice.crusher_sample_right = 0;
-    voice.crusher_hold_count = 0;
+    foundation_library_bitcrusher_reset(&voice.crusher);
     for (uint32_t part = 0; part < NRDLR_PART_LIMIT; ++part) {
         voice.phase[part] = 0;
         voice.phase_increment[part] = 0;
@@ -1276,6 +1245,7 @@ void app_init(void)
     uint8_t *bytes = (uint8_t *)&voice;
     for (size_t index = 0; index < sizeof voice; ++index)
         bytes[index] = 0;
+    foundation_library_bitcrusher_init(&voice.crusher, NRDLR_SAMPLE_RATE);
     reset_parameters();
     configure_lfos();
     voice.midi_channel = NRDLR_MIDI_CHANNEL_MIN;
