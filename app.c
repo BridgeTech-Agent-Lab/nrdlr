@@ -788,15 +788,24 @@ static void bitcrusher_process_stereo(int32_t *left, int32_t *right)
     int32_t mix = fm_fx_shell_value(&voice.fx, 2u);
     int32_t level = fm_fx_shell_value(&voice.fx, 3u);
     uint32_t hold = 1u + ((uint32_t)rate * 63u) / 127u;
+    int32_t library_left;
+    int32_t library_right;
 
     if (!left || !right || !fm_fx_shell_enabled(&voice.fx))
         return;
 
+    /* NRDLR's internal oscillator mix is Q15. The FM-1 output boundary is
+     * signed Q23, which is the scale used by Foundation Library effects. */
     voice.crusher.bits = (uint8_t)bits;
     voice.crusher.sample_hold = (uint8_t)hold;
     voice.crusher.mix = (uint8_t)mix;
     voice.crusher.level = (uint8_t)level;
-    foundation_library_bitcrusher_process(&voice.crusher, left, right, 1u);
+    library_left = *left * 256;
+    library_right = *right * 256;
+    foundation_library_bitcrusher_process(&voice.crusher, &library_left,
+                                           &library_right, 1u);
+    *left = library_left / 256;
+    *right = library_right / 256;
 }
 
 static int32_t slew_parameter(int32_t current, int32_t target)
