@@ -4,16 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Install NRDLR, The Nerdler drone synthesizer, on an M-VAVE FM-1.">
-  <title>Install NRDLR v${version} for FM-1</title>
+  <title>Install NRDLR ${version} for FM-1</title>
   <link rel="stylesheet" href="../assets/css/style.css">
   <link rel="stylesheet" href="../assets/css/boaro.css">
 </head>
 <body class="boaro-page">
   <header class="site-header">
     <nav class="boaro-nav" aria-label="Primary navigation">
-      <a class="boaro-brand" href="../downloads.html">NRDLR v${version}</a>
+      <a class="boaro-brand" href="../downloads.html">NRDLR ${version}</a>
       <a href="#install">Install</a>
       <a href="#about">About NRDLR</a>
+      <a href="nrdlr-manual.html">User manual</a>
       <a href="../downloads.html">Downloads</a>
       <a href="#credits">Credits</a>
     </nav>
@@ -25,7 +26,7 @@
         <p>M-VAVE FM-1</p>
         <h1>Meet The Nerdler.</h1>
         <p>
-          NRDLR v${version} is a generative drone synthesizer driven by a moving mathematical
+          NRDLR ${version} is a generative drone synthesizer driven by a moving mathematical
           field, bounded trigonometric voices, and a synchronized keybed light wave.
         </p>
       </div>
@@ -101,7 +102,7 @@
     </section>
   </main>
 
-  <footer><p>NRDLR v${version} · Haze Anderson</p></footer>
-  <script type="module" src="./web/nrdlr-installer.js"></script>
+  <footer><p>NRDLR ${version} · Haze Anderson</p></footer>
+  <script type="module" src="./web/nrdlr-installer.js?v=${version}"></script>
 </body>
 </html>

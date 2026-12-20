@@ -9,7 +9,7 @@ on:
       release_tag:
         description: "NRDLR release tag whose firmware package should be deployed"
         required: true
-        default: nrdlr-v1.0.2
+        default: nrdlr-v1.0.3
       template_ref:
         description: "Branch or ref containing the website templates"
         required: true
@@ -140,7 +140,8 @@ jobs:
           grep -Fq "const EXPECTED_PRODUCT = \"$PACKAGE_IDENTITY\";" site/web/nrdlr-installer.js
           grep -Fq 'confirm VERSION: ${RELEASE_VERSION} on the splash screen' site/web/nrdlr-installer.js
           grep -Fq "nrdlr-v${RELEASE_TAG#nrdlr-v}/nrdlr-${RELEASE_TAG#nrdlr-v}.fwsc" site/install.html
-          grep -Fq "NRDLR v${RELEASE_TAG#nrdlr-v}" site/install.html
+          grep -Fq "NRDLR ${RELEASE_TAG#nrdlr-v}" site/install.html
+          grep -Fq "./web/nrdlr-installer.js?v=${RELEASE_TAG#nrdlr-v}" site/install.html
           grep -Fq "const RELEASE_VERSION = \"${RELEASE_TAG#nrdlr-v}\";" site/web/nrdlr-installer.js
           ! grep -Fq '${version}' site/install.html
           ! grep -Fq '${version}' site/web/nrdlr-installer.js
