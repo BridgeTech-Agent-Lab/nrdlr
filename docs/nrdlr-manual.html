@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="NRDLR user manual for the M-VAVE FM-1.">
+  <title>NRDLR User Manual</title>
+</head>
+<body>
+  <header>
+    <p>M-VAVE FM-1 community firmware</p>
+    <h1>NRDLR User Manual</h1>
+    <p>NRDLR v1.0.3 · The Nerdler</p>
+    <nav aria-label="Manual sections">
+      <a href="#quick-start">Quick start</a>
+      <a href="#controls">Controls</a>
+      <a href="#pages">Pages</a>
+      <a href="#midi">MIDI</a>
+      <a href="#lfo">LFOs</a>
+      <a href="#effects">Effects</a>
+      <a href="#developer">Developer mode</a>
+      <a href="#recovery">Installation and recovery</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="quick-start">
+      <h2>Quick start</h2>
+      <ol>
+        <li>Connect headphones, an amplifier, or a mixer to the FM-1.</li>
+        <li>Set the FM-1 MASTER control to a comfortable level.</li>
+        <li>Press PLAY/STOP to start the mathematical field.</li>
+        <li>Turn the seven main controls to explore the field, motion, tone, and parts.</li>
+        <li>Press PLAY/STOP again to stop the latched drone.</li>
+      </ol>
+      <p>
+        NRDLR is a generative drone instrument. It does not use keybed or MIDI
+        note pitch to select notes. Instead, active parts derive their pitches
+        from a moving mathematical field. The keybed and MIDI notes provide
+        gate sources, while the moving field provides the sound and visual
+        motion.
+      </p>
+      <p>
+        The animation and synchronized keybed light wave advance only while
+        the drone is running. A stopped display remains still until transport
+        is started again.
+      </p>
+    </section>
+
+    <section id="safety">
+      <h2>Before installing or updating</h2>
+      <ul>
+        <li>Use stable power and a USB data cable.</li>
+        <li>Close other MIDI applications before using a browser installer.</li>
+        <li>Never interrupt an active firmware write.</li>
+        <li>Use the <a href="../install.html">NRDLR installation page</a> for the current release package.</li>
+      </ul>
+      <p>
+        Development packages identify themselves as <code>FM-1_726700</code>.
+        Release packages append the version components; NRDLR v1.0.3 uses
+        <code>FM-1_7267010003</code>. The identity is visible on the Credits
+        screen.
+      </p>
+    </section>
+
+    <section id="controls">
+      <h2>Performance controls</h2>
+      <p>
+        The seven main parameters use normalized 7-bit controls. The FM-1
+        encoders retain fine internal resolution while remaining practical to
+        adjust from the front panel.
+      </p>
+      <table>
+        <thead>
+          <tr><th>FM-1 control</th><th>NRDLR function</th><th>Range or behavior</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>SELECT</td><td>Field</td><td>ARC, DESCENT, ASCENT, FOLD, DRIFT, ORBIT, CASCADE, CLOUD</td></tr>
+          <tr><td>ALGORITHM</td><td>Trig</td><td>SINE, COS, TAN, MIX</td></tr>
+          <tr><td>PRESET</td><td>Shape</td><td>Signed shape control, −64 through 63</td></tr>
+          <tr><td>K1</td><td>Spread</td><td>0–127 logical range</td></tr>
+          <tr><td>K2</td><td>Motion / clock</td><td>Approximately 0.05–12,000 Hz, mapped exponentially</td></tr>
+          <tr><td>K3</td><td>Root</td><td>80–8,000 Hz</td></tr>
+          <tr><td>K4</td><td>Trig variation</td><td>0–127 logical range</td></tr>
+          <tr><td>OCT− / OCT+</td><td>Parts</td><td>Decrease or increase active parts, 1–8</td></tr>
+          <tr><td>PLAY/STOP</td><td>Transport</td><td>Start or stop the latched drone</td></tr>
+          <tr><td>SAVE</td><td>Parameter hold</td><td>Toggle whether the main encoders update the sound</td></tr>
+          <tr><td>HOME</td><td>Reset</td><td>Reset main parameters when no page is open</td></tr>
+          <tr><td>Long PLAY/STOP</td><td>Panic</td><td>Stops transport, clears MIDI note state, and resets phases</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Release defaults</h3>
+      <p>
+        NRDLR starts with ARC, root 4324 Hz, shape 0, TAN, motion 8, spread
+        18, four parts, and trig variation 30. All LFOs and the Bit Crusher
+        start disabled.
+      </p>
+
+      <h3>Gate behavior</h3>
+      <p>
+        When the drone is stopped, pressing a keybed key starts a momentary
+        drone. The held key opens the gate and releasing all keys stops it.
+        The key does not determine pitch.
+      </p>
+      <p>
+        When the drone is started with PLAY/STOP or MIDI realtime transport,
+        it is latched. In that mode, a held keybed key or MIDI note acts as a
+        gate source that mutes the sound; releasing the source opens the gate
+        again. MIDI note messages do not start transport by themselves, but a
+        MIDI note can open the gate while transport is stopped.
+      </p>
+      <p>
+        A long press of PLAY/STOP is panic. MIDI All Notes Off and All Sound
+        Off messages also clear stuck-note state.
+      </p>
+    </section>
+
+    <section id="pages">
+      <h2>Pages and navigation</h2>
+      <p>
+        HOME is the universal exit control for short-press pages. The page's
+        entry button remains lit while its page family is active. PLAY/STOP
+        remains the transport control, even while a page is open.
+      </p>
+
+      <h3>GLO: MIDI and Stereo Width</h3>
+      <p>
+        Press GLO to open the GLO family. Press GLO again to cycle its two
+        pages. OCT− and OCT+ remain available for changing the part count.
+      </p>
+      <table>
+        <thead><tr><th>Page</th><th>Control</th><th>Function</th></tr></thead>
+        <tbody>
+          <tr><td>GLO 1/2 · Stereo Width</td><td>SELECT</td><td>0 is dual-mono; higher values spread the active parts across left and right, up to hard placement at 127</td></tr>
+          <tr><td>GLO 2/2 · MIDI</td><td>K1</td><td>Select MIDI channel 1–16</td></tr>
+        </tbody>
+      </table>
+      <p>
+        Width 0 preserves the dual-mono output. With nonzero width, active
+        parts are distributed across the stereo field using equal-power pan
+        gains and level compensation.
+      </p>
+
+      <h3>FX</h3>
+      <p>
+        Press FX to open the Effects page. HOME exits. SELECT is a two-way
+        enable/bypass control: turn it toward ON to enable the selected effect
+        and toward OFF to bypass it. SEL cycles registered effects; the
+        current release has one registered effect, Bit Crusher. K1–K4 control
+        the effect parameters. The FX button remains lit while the page is
+        open.
+      </p>
+
+      <h3>LFO</h3>
+      <p>
+        Press LFO to open the first LFO page. Press LFO repeatedly to cycle
+        all eight pages. Each page displays its position, such as 1/8 or 8/8.
+        HOME exits and SELECT enables or disables the selected LFO slot. The
+        LFO button remains lit.
+      </p>
+      <p>
+        When FX is open, pressing LFO jumps directly to page 8, the LFO that
+        modulates Bit Crusher RATE.
+      </p>
+
+      <h3>Credits</h3>
+      <p>
+        Hold EDIT to enter the Credits page. The page shows the project name,
+        version, author, upstream foundation, license, and package identity.
+        EDIT remains lit and HOME exits.
+      </p>
+    </section>
+
+    <section id="midi">
+      <h2>MIDI</h2>
+      <p>
+        NRDLR accepts MIDI notes, Continuous Controllers, and realtime
+        transport messages from the selected MIDI channel. The MIDI page
+        displays the selected channel and the most recently received CC number
+        and value. The CC display is a monitor; it does not change the mapping
+        or routing policy.
+      </p>
+      <h3>Realtime transport</h3>
+      <table>
+        <thead><tr><th>Message</th><th>Action</th></tr></thead>
+        <tbody>
+          <tr><td>Start</td><td>Start the latched drone</td></tr>
+          <tr><td>Continue</td><td>Start or continue the latched drone</td></tr>
+          <tr><td>Stop</td><td>Stop the drone</td></tr>
+        </tbody>
+      </table>
+      <p>
+        Realtime transport is handled globally, before MIDI channel filtering,
+        so a sequencer can control transport independently of the selected
+        note/CC channel.
+      </p>
+
+      <h3>CC mappings</h3>
+      <p>
+        The main NRDLR parameters use CC 20–26. All values are standard MIDI
+        values from 0 through 127.
+      </p>
+      <table>
+        <thead><tr><th>CC</th><th>Parameter</th><th>Mapping</th></tr></thead>
+        <tbody>
+          <tr><td>20</td><td>Field</td><td>Eight mathematical fields, 0–7</td></tr>
+          <tr><td>21</td><td>Trig</td><td>SINE, COS, TAN, MIX</td></tr>
+          <tr><td>22</td><td>Shape</td><td>Signed −64 through 63</td></tr>
+          <tr><td>23</td><td>Spread</td><td>0–127</td></tr>
+          <tr><td>24</td><td>Motion</td><td>Exponential 0.05–12,000 Hz range</td></tr>
+          <tr><td>25</td><td>Root</td><td>80–8,000 Hz</td></tr>
+          <tr><td>26</td><td>Trig variation</td><td>0–127</td></tr>
+        </tbody>
+      </table>
+      <p>
+        The complete LFO CC table is maintained in
+        <a href="nrdlr-midi-cc.md">docs/nrdlr-midi-cc.md</a>. LFO slots use
+        CC 80–119 in five-CC groups: enable, rate, depth, waveform, and delay.
+        CC 120–127 remain reserved for MIDI channel-mode and panic behavior.
+      </p>
+    </section>
+
+    <section id="lfo">
+      <h2>Eight LFOs</h2>
+      <p>
+        Each LFO has independent rate, depth, waveform, delay, and enable
+        controls. All eight slots boot OFF. LFO modulation is bounded and is
+        applied in the audio path; the main display shows effective runtime
+        values for applicable destinations.
+      </p>
+      <table>
+        <thead><tr><th>Page</th><th>Destination</th></tr></thead>
+        <tbody>
+          <tr><td>1/8</td><td>Field morph</td></tr>
+          <tr><td>2/8</td><td>Motion</td></tr>
+          <tr><td>3/8</td><td>Spread</td></tr>
+          <tr><td>4/8</td><td>Trig mode</td></tr>
+          <tr><td>5/8</td><td>Shape</td></tr>
+          <tr><td>6/8</td><td>Root</td></tr>
+          <tr><td>7/8</td><td>Trig variation</td></tr>
+          <tr><td>8/8</td><td>Bit Crusher RATE</td></tr>
+        </tbody>
+      </table>
+      <table>
+        <thead><tr><th>Control</th><th>Function</th></tr></thead>
+        <tbody>
+          <tr><td>SELECT</td><td>Enable or disable the current LFO</td></tr>
+          <tr><td>K1</td><td>Rate</td></tr>
+          <tr><td>K2</td><td>Depth</td></tr>
+          <tr><td>K3</td><td>Waveform: SINE, TRI, SAW+, SAW−, SQUARE</td></tr>
+          <tr><td>K4</td><td>Delay before modulation begins, up to approximately 2 seconds</td></tr>
+        </tbody>
+      </table>
+      <p>
+        Field and trig are discrete destinations, so their LFOs morph or scan
+        between valid neighboring states rather than producing invalid values.
+        LFO 8 affects Bit Crusher RATE only when the Bit Crusher is enabled.
+      </p>
+    </section>
+
+    <section id="effects">
+      <h2>Bit Crusher</h2>
+      <p>
+        Bit Crusher is applied after the mathematical-field mix. It processes
+        left and right lanes independently and is bypassed by default.
+      </p>
+      <table>
+        <thead><tr><th>Control</th><th>Function</th></tr></thead>
+        <tbody>
+          <tr><td>K1 · BITS</td><td>Quantization depth, 1–16 bits</td></tr>
+          <tr><td>K2 · RATE</td><td>Sample-and-hold rate; higher values hold the crushed sample longer</td></tr>
+          <tr><td>K3 · MIX</td><td>Dry/crushed blend</td></tr>
+          <tr><td>K4 · LEVEL</td><td>Output level</td></tr>
+        </tbody>
+      </table>
+      <p>
+        SELECT enables or bypasses the effect. LFO 8 can modulate RATE. The
+        effect is not directly mapped to MIDI CC yet; the FX page and LFO 8
+        are its current user controls.
+      </p>
+    </section>
+
+    <section id="limitations">
+      <h2>Known limitations</h2>
+      <h3>Eight-part stereo containment</h3>
+      <p>
+        A hardware-only buzz was observed when all eight parts are requested
+        with nonzero Stereo Width. Until that signal-path issue is characterized
+        with stereo recordings and oscilloscope measurements, NRDLR renders at
+        most seven parts whenever Width is nonzero. Width 0 retains the full
+        eight-part path. The display continues to show the requested part
+        count, so the containment is visible rather than silently changing the
+        setting.
+      </p>
+      <h3>Target resource measurement</h3>
+      <p>
+        Formal worst-case FM-1 timing, flash, and RAM measurements remain a
+        future validation task. The native tests and hardware checks are not a
+        substitute for that target-level measurement.
+      </p>
+    </section>
+
+    <section id="developer">
+      <h2>Developer mode</h2>
+      <p>
+        To enter the diagnostic UI, hold EDIT while the splash screen is
+        visible during boot. EDIT remains lit. Press SEL to switch between the
+        two diagnostic pages. The drone can still be started with PLAY/STOP,
+        and the normal keybed gate behavior remains available.
+      </p>
+      <p>
+        Developer mode has no in-app exit control. Power-cycle the FM-1 to
+        return to normal operation. The DEV screen shows the build label,
+        package identity, field values, gate state, MIDI channel, last CC, FX
+        state, and LFO/parts diagnostics.
+      </p>
+    </section>
+
+    <section id="recovery">
+      <h2>Installation and recovery</h2>
+      <p>
+        Install NRDLR from the
+        <a href="../install.html">browser installation page</a> using Chrome
+        or Edge and a USB data cable. The page verifies the package checksum
+        and package identity before enabling installation.
+      </p>
+      <p>
+        If an update is interrupted, reconnect the FM-1 and use the normal
+        FM-1 recovery/update process with an official or known-good
+        <code>.fwsc</code> package. Do not disconnect power during a firmware
+        write.
+      </p>
+      <p>
+        NRDLR is licensed under MPL-2.0. It is an independent community
+        project by Haze Anderson, with development assistance by OpenAI Codex,
+        built on the open FM-1 foundation by Charles Vestal and contributors.
+      </p>
+    </section>
+  </main>
+</body>
+</html>
