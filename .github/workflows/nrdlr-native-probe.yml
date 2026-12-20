@@ -9,11 +9,14 @@ on:
       - "app.c"
       - "app.h"
       - "basic.txt"
+      - "foundation.snapshot"
+      - "docs/foundation-conformance.md"
       - "ui/**"
       - "docs/ui/nrdlr/**"
       - "tools/generate_nrdlr_nerd_face_asset.py"
       - "tools/generate_nrdlr_splash_assets.py"
       - "framework/**"
+      - "tools/check_foundation_inheritance.py"
       - ".github/workflows/nrdlr-native-probe.yml"
   workflow_dispatch:
 
@@ -50,6 +53,15 @@ jobs:
           persist-credentials: false
           submodules: recursive
           fetch-depth: 1
+
+      - name: Validate Foundation inheritance
+        working-directory: project
+        run: |
+          set -euo pipefail
+          python3 tools/check_foundation_inheritance.py \
+            --product-dir . \
+            --workflow .github/workflows/nrdlr-native-probe.yml \
+            --expected-commit "$FOUNDATION_SNAPSHOT_REF"
 
       - name: Set up uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d

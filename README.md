@@ -47,6 +47,14 @@ NRDLR opens with the approved 240×240 raster splash from
 `tools/generate_nrdlr_splash_assets.py` and remains on screen for three
 seconds on hardware.
 
+## Required Foundation inheritance
+
+NRDLR records its exact Foundation snapshot in [`foundation.snapshot`](foundation.snapshot)
+and its adopted, omitted, and product-owned boundaries in
+[`docs/foundation-conformance.md`](docs/foundation-conformance.md). The
+snapshot is intentionally pinned; it changes only through a reviewed
+Foundation migration.
+
 ## FM-1 mapping and defaults
 
 The release defaults are ARC, 4324 Hz, Shape 0, TAN, Motion 8, Spread 18,
