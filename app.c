@@ -807,6 +807,7 @@ static void bitcrusher_process_stereo(int32_t *left, int32_t *right)
     if (!fm_fx_shell_enabled(&voice.fx)) {
         foundation_library_bitcrusher_reset(&voice.bitcrusher);
         return;
+    }
 
     voice.bitcrusher.bits = (uint8_t)bits;
     voice.bitcrusher.sample_hold = (uint8_t)hold;
