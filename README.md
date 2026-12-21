@@ -75,7 +75,7 @@ installation.
 
 ## Project and licensing
 
-NRDLR was created by Haze Anderson under BridgeTech Dynamics and is built on
+NRDLR was created by Haze Anderson with OpenAI Codex assistance and is built on
 the open-source [fm1-base project](https://github.com/charlesvestal/fm1-base),
 created and maintained by Charles Vestal, and the reusable FM-1 Foundation
 services.
