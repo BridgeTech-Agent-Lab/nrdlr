@@ -73,6 +73,15 @@ or download a tagged package from the
 Development builds are for testing; use a published release for normal
 installation.
 
+## Required Foundation inheritance
+
+NRDLR carries a deliberate, pinned snapshot of the reusable FM-1 Foundation
+services. The exact Foundation commit and copied framework inventory are
+recorded in [`foundation.snapshot`](foundation.snapshot), while the adopted,
+omitted, and NRDLR-owned boundaries are documented in
+[`docs/foundation-conformance.md`](docs/foundation-conformance.md). The
+snapshot changes only when NRDLR needs a Foundation correction or capability.
+
 ## Project and licensing
 
 NRDLR was created by Haze Anderson with OpenAI Codex assistance and is built on
