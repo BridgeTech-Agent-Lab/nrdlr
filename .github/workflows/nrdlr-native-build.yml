@@ -448,7 +448,7 @@ jobs:
           grep -Fq 'expect stereo_page 1' nrdlr/tests/basic.txt
           grep -Fq 'expect stereo_width 0' nrdlr/tests/basic.txt
           grep -Fq 'expect render_parts 7' nrdlr/tests/basic.txt
-          grep -Fq 'hardware-only buzz' project/docs/nrdlr-manual.html
+          grep -Fq 'hardware-only buzz' ../project/docs/nrdlr-manual.html
           grep -Fq 'Diagnose the eighth-part stereo buzz' nrdlr/docs/todo.md
           grep -Fq 'expect cc_seen 1' nrdlr/tests/basic.txt
           grep -Fq 'midi B3 14 7F' nrdlr/tests/basic.txt
