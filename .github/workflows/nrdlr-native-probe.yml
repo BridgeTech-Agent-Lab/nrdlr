@@ -70,9 +70,32 @@ jobs:
         working-directory: fm1-base
         run: uv sync --frozen --group extras
 
+      - name: Cache verified target dependency state
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: fm1-base/.toolchain
+          key: tools-${{ runner.os }}-${{ env.FM1_BASE_REF }}-${{ hashFiles('fm1-base/tools/toolchain.lock') }}
+          restore-keys: |
+            tools-${{ runner.os }}-${{ env.FM1_BASE_REF }}-
+
       - name: Install pinned target dependencies
         working-directory: fm1-base
-        run: tools/setup_toolchain.sh --only jieli,ac79-sdk,node
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if timeout --foreground 10m \
+              tools/setup_toolchain.sh --only jieli,ac79-sdk,node; then
+              exit 0
+            fi
+            if [[ "$attempt" -eq 3 ]]; then
+              echo "setup_toolchain failed after ${attempt} attempts" >&2
+              exit 1
+            fi
+            delay=$((attempt * 15))
+            echo "setup_toolchain attempt ${attempt} failed; retrying in ${delay}s" >&2
+            sleep "$delay"
+          done
 
       - name: Regenerate NRDLR splash asset
         run: |
