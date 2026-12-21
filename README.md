@@ -76,8 +76,9 @@ installation.
 ## Project and licensing
 
 NRDLR was created by Haze Anderson under BridgeTech Dynamics and is built on
-the open-source [fm1-base project](https://github.com/charlesvestal/fm1-base)
-and the reusable FM-1 Foundation services.
+the open-source [fm1-base project](https://github.com/charlesvestal/fm1-base),
+created and maintained by Charles Vestal, and the reusable FM-1 Foundation
+services.
 
 Project-owned source is released under the Mozilla Public License 2.0. See
 [`LICENSE`](LICENSE) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for
