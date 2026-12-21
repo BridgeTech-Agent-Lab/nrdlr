@@ -60,9 +60,10 @@ notes provide gate sources rather than pitch.
 
 NRDLR accepts the main parameter mappings on MIDI CC 20–26 and provides a
 documented five-CC group for each of its eight LFOs. The visual
-[MIDI CC quick reference](docs/nrdlr-midi-cc.html) is designed for use beside
-the instrument, while the complete [NRDLR user manual](docs/nrdlr-manual.html)
-covers the interface, pages, MIDI behavior, LFOs, effects, and installation.
+[MIDI CC quick reference](https://www.hazeanderson.com/nrdlr/nrdlr-midi-cc.html)
+is designed for use beside the instrument, while the complete [NRDLR user
+manual](https://www.hazeanderson.com/nrdlr/nrdlr-manual.html) covers the
+interface, pages, MIDI behavior, LFOs, effects, and installation.
 
 ## Installation
 
