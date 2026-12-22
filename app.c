@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include "build_id.h"
 #include "foundation_library/bitcrusher.h"
+#include "foundation_library/killer_bee_filter.h"
+#include "foundation_library/tremolo.h"
 #include "framework/control.h"
 #include "framework/cc.h"
 #include "framework/display.h"
@@ -105,6 +107,8 @@ typedef struct {
     int32_t lfo_values[NRDLR_LFO_COUNT];
     FmFxShell fx;
     FoundationLibraryBitCrusher bitcrusher;
+    FoundationLibraryKillerBeeFilter killer_bee_filter;
+    FoundationLibraryTremolo tremolo;
     FmDisplayState display;
     FmLedFrame leds;
 } NrdlrVoice;
@@ -263,8 +267,24 @@ static const FmControlDescriptor bitcrusher_parameters[] = {
     {23u, "LEVEL", "percent", 0, 127, 127, FM_CONTROL_EDITABLE}
 };
 
+static const FmControlDescriptor killer_bee_filter_parameters[] = {
+    {310u, "CUTOFF", "frequency", 0, 127, 64, FM_CONTROL_EDITABLE},
+    {311u, "Q", "resonance", 0, 127, 32, FM_CONTROL_EDITABLE},
+    {312u, "MODE", "low/band/notch/high", 0, 3, 0, FM_CONTROL_EDITABLE},
+    {313u, "MIX", "dry/wet", 0, 127, 127, FM_CONTROL_EDITABLE}
+};
+
+static const FmControlDescriptor tremolo_parameters[] = {
+    {320u, "RATE", "rate", 0, 127, 32, FM_CONTROL_EDITABLE},
+    {321u, "DEPTH", "depth", 0, 127, 64, FM_CONTROL_EDITABLE},
+    {322u, "MIX", "dry/wet", 0, 127, 127, FM_CONTROL_EDITABLE},
+    {323u, "MODE", "mono/stereo", 0, 1, 0, FM_CONTROL_EDITABLE}
+};
+
 static const FmFxDescriptor nrdlr_fx_descriptors[] = {
-    {300u, "BIT CRUSH", 4u, bitcrusher_parameters}
+    {300u, "BIT CRUSH", 4u, bitcrusher_parameters},
+    {310u, "KILLER FILTER", 4u, killer_bee_filter_parameters},
+    {320u, "TREMOLO", 4u, tremolo_parameters}
 };
 
 static const char *const field_names[8] = {
@@ -579,9 +599,11 @@ static int32_t display_q16_7bit(int32_t value)
     return (value * 127 + 32768) / 65536;
 }
 
+static int32_t nrdlr_fx_value(uint32_t slot, uint32_t parameter);
+
 static int32_t effective_bitcrusher_rate(void)
 {
-    int32_t rate = fm_fx_shell_value(&voice.fx, 1u);
+    int32_t rate = nrdlr_fx_value(0u, 1u);
     int32_t normalized = (rate * 65536) / 127;
 
     normalized = clamp_q16(normalized +
@@ -787,16 +809,30 @@ static int32_t nrdlr_q16_to_library(int32_t sample)
         return FOUNDATION_LIBRARY_AUDIO_MAX;
     if (sample <= -65536)
         return -((int32_t)FOUNDATION_LIBRARY_AUDIO_MAX) - 1;
-    return sample << 7;
+    return sample * 128;
 }
 
 static int32_t nrdlr_library_to_q16(int32_t sample)
 {
     return sample / 128;
 }
+
+static int32_t nrdlr_fx_value(uint32_t slot, uint32_t parameter)
+{
+    if (slot >= voice.fx.effect_count || parameter >= FM_FX_PARAMETER_COUNT)
+        return 0;
+    return voice.fx.effects[slot].values[parameter];
+}
+
+static int nrdlr_fx_enabled(uint32_t slot)
+{
+    return slot < voice.fx.effect_count
+        && voice.fx.effects[slot].enabled != 0u;
+}
+
 static void bitcrusher_process_stereo(int32_t *left, int32_t *right)
 {
-    int32_t bits = fm_fx_shell_value(&voice.fx, 0u);
+    int32_t bits = nrdlr_fx_value(0u, 0u);
     int32_t rate = effective_bitcrusher_rate();
     uint32_t hold = 1u + ((uint32_t)rate * 63u) / 127u;
     int32_t library_left;
@@ -804,21 +840,77 @@ static void bitcrusher_process_stereo(int32_t *left, int32_t *right)
 
     if (!left || !right)
         return;
-    if (!fm_fx_shell_enabled(&voice.fx)) {
+    if (!nrdlr_fx_enabled(0u)) {
         foundation_library_bitcrusher_reset(&voice.bitcrusher);
         return;
     }
 
     voice.bitcrusher.bits = (uint8_t)bits;
     voice.bitcrusher.sample_hold = (uint8_t)hold;
-    voice.bitcrusher.mix = (uint8_t)fm_fx_shell_value(&voice.fx, 2u);
-    voice.bitcrusher.level = (uint8_t)fm_fx_shell_value(&voice.fx, 3u);
+    voice.bitcrusher.mix = (uint8_t)nrdlr_fx_value(0u, 2u);
+    voice.bitcrusher.level = (uint8_t)nrdlr_fx_value(0u, 3u);
     library_left = nrdlr_q16_to_library(*left);
     library_right = nrdlr_q16_to_library(*right);
     foundation_library_bitcrusher_process(
         &voice.bitcrusher, &library_left, &library_right, 1u);
     *left = nrdlr_library_to_q16(library_left);
     *right = nrdlr_library_to_q16(library_right);
+}
+
+static void killer_bee_filter_process_stereo(int32_t *left, int32_t *right)
+{
+    int32_t library_left;
+    int32_t library_right;
+
+    if (!left || !right)
+        return;
+    if (!nrdlr_fx_enabled(1u)) {
+        foundation_library_killer_bee_filter_reset(
+            &voice.killer_bee_filter);
+        return;
+    }
+    voice.killer_bee_filter.cutoff = (uint8_t)nrdlr_fx_value(1u, 0u);
+    voice.killer_bee_filter.q = (uint8_t)nrdlr_fx_value(1u, 1u);
+    voice.killer_bee_filter.mode = (uint8_t)nrdlr_fx_value(1u, 2u);
+    voice.killer_bee_filter.mix = (uint8_t)nrdlr_fx_value(1u, 3u);
+    library_left = nrdlr_q16_to_library(*left);
+    library_right = nrdlr_q16_to_library(*right);
+    foundation_library_killer_bee_filter_process(
+        &voice.killer_bee_filter, &library_left, &library_right, 1u);
+    *left = nrdlr_library_to_q16(library_left);
+    *right = nrdlr_library_to_q16(library_right);
+}
+
+static void tremolo_process_stereo(int32_t *left, int32_t *right)
+{
+    int32_t library_left;
+    int32_t library_right;
+
+    if (!left || !right)
+        return;
+    if (!nrdlr_fx_enabled(2u)) {
+        foundation_library_tremolo_reset(&voice.tremolo);
+        return;
+    }
+    voice.tremolo.rate = (uint8_t)nrdlr_fx_value(2u, 0u);
+    voice.tremolo.depth = (uint8_t)nrdlr_fx_value(2u, 1u);
+    voice.tremolo.mix = (uint8_t)nrdlr_fx_value(2u, 2u);
+    voice.tremolo.mode = (uint8_t)nrdlr_fx_value(2u, 3u)
+        ? FOUNDATION_LIBRARY_TREMOLO_MODE_STEREO
+        : FOUNDATION_LIBRARY_TREMOLO_MODE_MONO;
+    library_left = nrdlr_q16_to_library(*left);
+    library_right = nrdlr_q16_to_library(*right);
+    foundation_library_tremolo_process(
+        &voice.tremolo, &library_left, &library_right, 1u);
+    *left = nrdlr_library_to_q16(library_left);
+    *right = nrdlr_library_to_q16(library_right);
+}
+
+static void reset_library_effects(void)
+{
+    foundation_library_bitcrusher_reset(&voice.bitcrusher);
+    foundation_library_killer_bee_filter_reset(&voice.killer_bee_filter);
+    foundation_library_tremolo_reset(&voice.tremolo);
 }
 
 static int32_t slew_parameter(int32_t current, int32_t target)
@@ -886,7 +978,7 @@ static void reset_parameters(void)
     voice.smooth_shape = voice.shape;
     voice.smooth_motion = voice.motion;
     voice.smooth_spread = voice.spread;
-    foundation_library_bitcrusher_reset(&voice.bitcrusher);
+    reset_library_effects();
     fm_lfo_bank_reset(&voice.lfos);
 }
 
@@ -918,7 +1010,7 @@ static void nrldlr_panic(void)
     for (uint32_t note = 0; note < 128u; ++note)
         voice.midi_notes[note] = 0;
     voice.position_phase = 0;
-    foundation_library_bitcrusher_reset(&voice.bitcrusher);
+    reset_library_effects();
     for (uint32_t part = 0; part < NRDLR_PART_LIMIT; ++part) {
         voice.phase[part] = 0;
         voice.phase_increment[part] = 0;
@@ -1268,6 +1360,9 @@ void app_init(void)
     for (size_t index = 0; index < sizeof voice; ++index)
         bytes[index] = 0;
     foundation_library_bitcrusher_init(&voice.bitcrusher, NRDLR_SAMPLE_RATE);
+    foundation_library_killer_bee_filter_init(
+        &voice.killer_bee_filter, NRDLR_SAMPLE_RATE);
+    foundation_library_tremolo_init(&voice.tremolo, NRDLR_SAMPLE_RATE);
     reset_parameters();
     configure_lfos();
     voice.midi_channel = NRDLR_MIDI_CHANNEL_MIN;
@@ -1380,6 +1475,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             output_right = mixed;
         }
         bitcrusher_process_stereo(&output_left, &output_right);
+        killer_bee_filter_process_stereo(&output_left, &output_right);
+        tremolo_process_stereo(&output_left, &output_right);
         output_left = qmul(output_left,
                            part_compensation_q16(render_parts));
         output_right = qmul(output_right,

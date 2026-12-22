@@ -160,10 +160,10 @@
       <p>
         Press FX to open the Effects page. HOME exits. SELECT is a two-way
         enable/bypass control: turn it toward ON to enable the selected effect
-        and toward OFF to bypass it. SEL cycles registered effects; the
-        current release has one registered effect, Bit Crusher. K1–K4 control
-        the effect parameters. The FX button remains lit while the page is
-        open.
+        and toward OFF to bypass it. SEL cycles the registered effects in
+        order: Bit Crusher, Killer Filter, and Tremolo. K1–K4 control the
+        selected effect’s parameters. The effects are bypassed at boot and the
+        FX button remains lit while the page is open.
       </p>
 
       <h3>LFO</h3>
@@ -274,11 +274,14 @@
     </section>
 
     <section id="effects">
-      <h2>Bit Crusher</h2>
+      <h2>Effects</h2>
       <p>
-        Bit Crusher is applied after the mathematical-field mix. It processes
-        left and right lanes independently and is bypassed by default.
+        NRDLR applies its registered effects after the mathematical-field mix,
+        in this order: Bit Crusher, Killer Filter, then Tremolo. Each effect
+        processes the Left and Right lanes independently and is bypassed by
+        default.
       </p>
+      <h3>Bit Crusher</h3>
       <table>
         <thead><tr><th>Control</th><th>Function</th></tr></thead>
         <tbody>
@@ -292,6 +295,18 @@
         SELECT enables or bypasses the effect. LFO 8 can modulate RATE. The
         effect is not directly mapped to MIDI CC yet; the FX page and LFO 8
         are its current user controls.
+      </p>
+      <h3>Killer Filter</h3>
+      <p>
+        The Killer Filter is a Wasp-family-inspired nonlinear multimode filter
+        from Foundation Library. K1 sets CUTOFF, K2 sets Q, K3 selects LOW,
+        BAND, NOTCH, or HIGH mode, and K4 sets the dry/wet MIX.
+      </p>
+      <h3>Tremolo</h3>
+      <p>
+        Tremolo uses linked triangle VCAs. K1 sets RATE, K2 sets DEPTH, K3
+        sets MIX, and K4 selects MONO or STEREO modulation. In STEREO mode the
+        two lanes move in opposite directions.
       </p>
     </section>
 

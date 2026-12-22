@@ -42,9 +42,9 @@ keyboard.
 
 ## Effects, LFOs, and pages
 
-Press FX to open the Bit Crusher. SELECT enables or bypasses it, SEL cycles
-registered effects, and K1–K4 control the selected effect’s parameters.
-Effects start OFF.
+Press FX to open the effects. SELECT enables or bypasses the selected effect,
+SEL cycles Bit Crusher, Killer Filter, and Tremolo, and K1–K4 control the
+selected effect’s parameters. Effects start OFF and process in that order.
 
 Press LFO to enter the eight-page LFO family. Each page controls one LFO;
 SELECT toggles that LFO, K1 sets rate, K2 sets depth, K3 selects waveform, and

@@ -19,11 +19,11 @@ workflow runs the corresponding framework tests and host smoke tests.
 ## Foundation Library dependency
 
 NRDLR pins Foundation Library commit
-`6406621c7b11a77baeb28bceececcbe3f3942a43` for its Bit Crusher. The product
-retains its existing UI controls and Q16 voice pipeline, using a narrow Q16 to
-signed-24-bit adapter at the FX boundary. The Bit Crusher quantizer, adaptive
-range staging, sample hold, mix, level, lifecycle state, and no-cross-mix lane
-contract are Library-owned.
+`a64a4acd27819b03b85c634faeb57abcd63b182a` for its Bit Crusher, Killer Filter,
+and Tremolo. The product retains its existing UI controls and Q16 voice
+pipeline, using a narrow Q16 to signed-24-bit adapter at the FX boundary. The
+registered effect algorithms, parameter definitions, lifecycle state, and
+no-cross-mix lane contracts are Library-owned.
 
 ## Intentionally omitted Foundation services
 

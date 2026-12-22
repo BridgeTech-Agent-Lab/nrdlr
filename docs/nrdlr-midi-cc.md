@@ -87,6 +87,8 @@ The following functions currently have no NRDLR MIDI CC assignment:
 
 - Bit Crusher BITS, RATE, MIX, and LEVEL as direct external controls. LFO 8
   modulates Bit Crusher RATE; the FX page remains the direct user interface.
+- Killer Filter CUTOFF, Q, MODE, and MIX.
+- Tremolo RATE, DEPTH, MIX, and MODE.
 - Parts count.
 - Stereo Width. This is intentionally a local GLO-page control for now; CC
   routing can be added later if external stereo automation proves useful.
