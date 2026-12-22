@@ -29,7 +29,8 @@ snapshot:
 - the FM-1 package identity;
 - the checksum and provenance README.
 
-The final NRDLR v1.0.0 candidate used package identity `FM-1_7267010000`.
+The final NRDLR v1.0.0 candidate used the former package identity
+`FM-1_7267010000`. New releases use the corrected `FM-1_8312` namespace.
 
 ## How to verify a candidate
 

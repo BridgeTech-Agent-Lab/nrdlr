@@ -36,7 +36,7 @@ jobs:
       FM1_BASE_REF: 4860f8cd8ae671a8f69cccf279fbc1c2dc475680
       FOUNDATION_SNAPSHOT_REF: 549c90fdc969e51080531aef29444e6c0baafdb0
       FOUNDATION_LIBRARY_REF: 6406621c7b11a77baeb28bceececcbe3f3942a43
-      NRDLR_ID_PREFIX: FM-1_7267
+      NRDLR_ID_PREFIX: FM-1_8312
 
     steps:
       - name: Check out project
@@ -253,7 +253,7 @@ jobs:
           text = path.read_text()
           updates = {
               "name": 'name = "NRDLR"',
-              "id_prefix": 'id_prefix = "FM-1_7267"',
+              "id_prefix": 'id_prefix = "FM-1_8312"',
               "usb_manufacturer": 'usb_manufacturer = "NRDLR"',
               "usb_product": 'usb_product = "NRDLR Drone Synth"',
               "repo": 'repo = "https://github.com/BridgeTech-Agent-Lab/nrdlr"',
@@ -456,7 +456,7 @@ jobs:
           grep -Fq 'cv_text(28, 218, &FONT_XS, "ID"' nrdlr/app.c
           grep -Fq 'cv_text(48, 218, &FONT_XS, NRDLR_PACKAGE_ID' nrdlr/app.c
           grep -Fq '#define NRDLR_BUILD_ID "g' nrdlr/build_id.h
-          grep -Fq '#define NRDLR_PACKAGE_ID "FM-1_7267' nrdlr/identity.h
+          grep -Fq '#define NRDLR_PACKAGE_ID "FM-1_8312' nrdlr/identity.h
           grep -Fq '#define NRDLR_VERSION_LABEL "VERSION: " NRDLR_VERSION' nrdlr/version.h
           grep -Fq 'cv_text(85, 220, &FONT_T, NRDLR_VERSION_LABEL, NRDLR_LIME_COLOR)' nrdlr/app.c
           grep -Fq 'draw_developer_page' nrdlr/app.c

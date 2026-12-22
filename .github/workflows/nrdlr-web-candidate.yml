@@ -97,7 +97,7 @@ jobs:
           major, minor, patch = (int(part) for part in parts)
           if major > 9 or minor > 9 or patch > 99:
               raise SystemExit("release version does not fit FM-1 compact identity")
-          identity = "FM-1_7267" + f"{major}{minor}{patch:02d}"
+          identity = "FM-1_8312" + f"{major}{minor}{patch:02d}"
           suffix = identity.removeprefix("FM-1_")
           if not suffix.isdigit() or not 3 <= len(suffix) <= 8:
               raise SystemExit(f"invalid FM-1 identity: {identity}")
