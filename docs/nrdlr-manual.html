@@ -5,25 +5,39 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="NRDLR user manual for the M-VAVE FM-1.">
   <title>NRDLR User Manual</title>
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="../assets/css/boaro.css">
 </head>
-<body>
-  <header>
-    <p>M-VAVE FM-1 community firmware</p>
-    <h1>NRDLR User Manual</h1>
-    <p>NRDLR v1.0.3 · The Nerdler</p>
-    <nav aria-label="Manual sections">
-      <a href="#quick-start">Quick start</a>
-      <a href="#controls">Controls</a>
-      <a href="#pages">Pages</a>
-      <a href="#midi">MIDI</a>
-      <a href="#lfo">LFOs</a>
-      <a href="#effects">Effects</a>
-      <a href="#developer">Developer mode</a>
-      <a href="#recovery">Installation and recovery</a>
+<body class="boaro-page">
+  <header class="site-header">
+    <nav class="boaro-nav" aria-label="Primary navigation">
+      <a class="boaro-brand" href="../downloads.html">NRDLR</a>
+      <a href="install.html">Install</a>
+      <a href="nrdlr-midi-cc.html">MIDI CC</a>
+      <a href="../downloads.html">Downloads</a>
     </nav>
   </header>
 
   <main>
+    <div class="page-header manual-page-header">
+      <div class="page-header-copy">
+        <p>M-VAVE FM-1 community firmware</p>
+        <h1>NRDLR User Manual</h1>
+        <p>NRDLR v1.0.3 · The Nerdler</p>
+      </div>
+      <img class="boaro-page-image" src="../assets/images/nrdlr-splash.png" alt="NRDLR firmware splash screen" />
+      <nav class="boaro-section-nav" aria-label="Manual sections">
+      <a href="#quick-start">Quick start</a>
+      <a href="#controls">Controls</a>
+      <a href="#pages">Pages</a>
+      <a href="#midi">MIDI</a>
+      <a href="nrdlr-midi-cc.html">MIDI CC</a>
+      <a href="#lfo">LFOs</a>
+      <a href="#effects">Effects</a>
+      <a href="#developer">Developer mode</a>
+      <a href="#recovery">Installation and recovery</a>
+      </nav>
+    </div>
     <section id="quick-start">
       <h2>Quick start</h2>
       <ol>
@@ -53,7 +67,7 @@
         <li>Use stable power and a USB data cable.</li>
         <li>Close other MIDI applications before using a browser installer.</li>
         <li>Never interrupt an active firmware write.</li>
-        <li>Use the <a href="../install.html">NRDLR installation page</a> for the current release package.</li>
+        <li>Use the <a href="install.html">NRDLR installation page</a> for the current release package.</li>
       </ul>
       <p>
         Development packages identify themselves as <code>FM-1_726700</code>.
@@ -214,7 +228,7 @@
         </tbody>
       </table>
       <p>
-        The complete LFO CC table is maintained in the
+        The complete LFO CC table is maintained in
         <a href="nrdlr-midi-cc.html">NRDLR MIDI CC quick reference</a>. LFO slots use
         CC 80–119 in five-CC groups: enable, rate, depth, waveform, and delay.
         CC 120–127 remain reserved for MIDI channel-mode and panic behavior.
@@ -321,7 +335,7 @@
       <h2>Installation and recovery</h2>
       <p>
         Install NRDLR from the
-        <a href="../install.html">browser installation page</a> using Chrome
+        <a href="install.html">browser installation page</a> using Chrome
         or Edge and a USB data cable. The page verifies the package checksum
         and package identity before enabling installation.
       </p>
@@ -338,5 +352,9 @@
       </p>
     </section>
   </main>
+
+  <footer class="site-footer">
+    <p>NRDLR v1.0.3 · Haze Anderson</p>
+  </footer>
 </body>
 </html>
