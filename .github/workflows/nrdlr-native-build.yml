@@ -17,6 +17,10 @@ on:
       - "tools/generate_nrdlr_splash_assets.py"
       - "framework/**"
       - "tools/check_foundation_inheritance.py"
+      - "tools/check_fmhub_metadata.py"
+      - "docs/firmware-hub-metadata-contract.md"
+      - "fmhub.json"
+      - "fmhub.md"
       - ".github/workflows/nrdlr-native-build.yml"
   workflow_dispatch:
 
@@ -78,6 +82,10 @@ jobs:
             --product-dir . \
             --workflow .github/workflows/nrdlr-native-build.yml \
             --expected-commit "$FOUNDATION_SNAPSHOT_REF"
+
+      - name: Validate Firmware Hub metadata contract
+        working-directory: project
+        run: python3 tools/check_fmhub_metadata.py
 
       - name: Set up uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
