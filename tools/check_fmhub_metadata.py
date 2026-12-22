@@ -13,7 +13,8 @@ ALLOWED_FIELDS = {
     "play", "editor", "cheat", "image", "color", "sounds", "verify",
     "smk37",
 }
-KINDS = {"synth", "groove", "drums", "chords", "tracker", "other"}
+# Foundation products use only the values we have validated locally.
+KINDS = {"synth", "other"}
 DEVICES = {
     "m-vave-fm-1", "m-vave-smk-37-pro", "m-vave-smk-37-elite",
     "m-vave-mke-p37",

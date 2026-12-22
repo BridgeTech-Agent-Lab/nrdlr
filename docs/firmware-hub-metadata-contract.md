@@ -9,7 +9,9 @@ fields documented by the Firmware Hub:
 For a new submission, `what`, `kinds`, and the Hub-issued `verify` value are
 required. `what` is plain English, 300 characters or fewer. `kinds` uses the
 Hub's documented values. URLs use `https://`. Images are repository files,
-square, 240–1024 pixels, and no larger than 300 KB. The repository `LICENSE`
+square, 240–1024 pixels, and no larger than 300 KB. Our products use only
+`synth` or `other` for `kinds` until another value is separately validated.
+The repository `LICENSE`
 file declares the software license; `license` is not a valid `fmhub.json`
 field and must never be added.
 
