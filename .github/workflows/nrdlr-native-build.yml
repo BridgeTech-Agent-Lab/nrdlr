@@ -373,7 +373,10 @@ jobs:
           grep -Fq 'fm_encoder_accelerated_delta' nrdlr/app.c
           grep -Fq '#include "framework/fx.h"' nrdlr/app.c
           grep -Fq 'fm_fx_shell_register' nrdlr/app.c
-          grep -Fq 'fm_fx_shell_cycle' nrdlr/app.c
+          grep -Fq 'NRDLR_PAGE_FX_BITCRUSH' nrdlr/app.c
+          grep -Fq 'NRDLR_PAGE_FX_FILTER' nrdlr/app.c
+          grep -Fq 'NRDLR_PAGE_FX_TREMOLO' nrdlr/app.c
+          grep -Fq 'nrdlr_page_select(B_FX)' nrdlr/app.c
           grep -Fq 'fm_fx_shell_adjust' nrdlr/app.c
           grep -Fq 'fm_fx_shell_enabled' nrdlr/app.c
           grep -Fq 'fm_fx_shell_set_enabled' nrdlr/app.c

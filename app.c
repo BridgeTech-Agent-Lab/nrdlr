@@ -131,16 +131,18 @@ static const FmControlDescriptor nrdlr_stereo_width_control = {
 
 enum {
     NRDLR_PAGE_MIDI = 1u,
-    NRDLR_PAGE_FX = 2u,
-    NRDLR_PAGE_LFO_1 = 3u,
-    NRDLR_PAGE_LFO_2 = 4u,
-    NRDLR_PAGE_LFO_3 = 5u,
-    NRDLR_PAGE_LFO_4 = 6u,
-    NRDLR_PAGE_LFO_5 = 7u,
-    NRDLR_PAGE_LFO_6 = 8u,
-    NRDLR_PAGE_LFO_7 = 9u,
-    NRDLR_PAGE_LFO_8 = 10u,
-    NRDLR_PAGE_STEREO = 11u,
+    NRDLR_PAGE_FX_BITCRUSH = 2u,
+    NRDLR_PAGE_FX_FILTER = 3u,
+    NRDLR_PAGE_FX_TREMOLO = 4u,
+    NRDLR_PAGE_LFO_1 = 5u,
+    NRDLR_PAGE_LFO_2 = 6u,
+    NRDLR_PAGE_LFO_3 = 7u,
+    NRDLR_PAGE_LFO_4 = 8u,
+    NRDLR_PAGE_LFO_5 = 9u,
+    NRDLR_PAGE_LFO_6 = 10u,
+    NRDLR_PAGE_LFO_7 = 11u,
+    NRDLR_PAGE_LFO_8 = 12u,
+    NRDLR_PAGE_STEREO = 13u,
     NRDLR_PAGE_FAMILY_MIDI = 1u,
     NRDLR_PAGE_FAMILY_FX = 2u,
     NRDLR_PAGE_FAMILY_LFO = 3u,
@@ -152,7 +154,11 @@ static const FmPageDescriptor nrdlr_pages[] = {
      FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
     {NRDLR_PAGE_MIDI, NRDLR_PAGE_FAMILY_MIDI, B_GLO, B_HOME,
      FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
-    {NRDLR_PAGE_FX, NRDLR_PAGE_FAMILY_FX, B_FX, B_HOME,
+    {NRDLR_PAGE_FX_BITCRUSH, NRDLR_PAGE_FAMILY_FX, B_FX, B_HOME,
+     FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
+    {NRDLR_PAGE_FX_FILTER, NRDLR_PAGE_FAMILY_FX, B_FX, B_HOME,
+     FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
+    {NRDLR_PAGE_FX_TREMOLO, NRDLR_PAGE_FAMILY_FX, B_FX, B_HOME,
      FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
     {NRDLR_PAGE_LFO_1, NRDLR_PAGE_FAMILY_LFO, B_LFO, B_HOME,
      FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
@@ -181,10 +187,12 @@ static void nrdlr_page_activate(uint8_t page)
     voice.stereo_page = page == NRDLR_PAGE_STEREO;
     voice.lfo_page = page >= NRDLR_PAGE_LFO_1 && page <= NRDLR_PAGE_LFO_8
         ? (uint8_t)(page - NRDLR_PAGE_LFO_1 + 1u) : 0u;
-    if (page == NRDLR_PAGE_FX)
+    if (page >= NRDLR_PAGE_FX_BITCRUSH && page <= NRDLR_PAGE_FX_TREMOLO) {
         fm_fx_shell_enter(&voice.fx);
-    else
+        fm_fx_shell_select(&voice.fx, page - NRDLR_PAGE_FX_BITCRUSH);
+    } else {
         fm_fx_shell_exit(&voice.fx);
+    }
     voice.pages.active_id = page;
 }
 
@@ -1202,8 +1210,8 @@ static void drain_buttons(void)
              * to the Bit Crusher RATE page instead of cycling unrelated
              * destinations first. */
             nrdlr_page_activate(NRDLR_PAGE_LFO_8);
-        } else if (events.pressed & (1u << B_SEL))
-            fm_fx_shell_cycle(&voice.fx);
+        } else if (events.pressed & (1u << B_FX))
+            nrdlr_page_select(B_FX);
         adjust_parts(events.pressed);
         return;
     }
