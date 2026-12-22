@@ -94,7 +94,13 @@ jobs:
 
           version = os.environ["RELEASE_TAG"].removeprefix("nrdlr-v").split("-", 1)[0]
           parts = (version.split(".") + ["0", "0"])[:3]
-          identity = "FM-1_7267" + "".join(f"{int(part):02d}" for part in parts)
+          major, minor, patch = (int(part) for part in parts)
+          if major > 9 or minor > 9 or patch > 99:
+              raise SystemExit("release version does not fit FM-1 compact identity")
+          identity = "FM-1_7267" + f"{major}{minor}{patch:02d}"
+          suffix = identity.removeprefix("FM-1_")
+          if not suffix.isdigit() or not 3 <= len(suffix) <= 8:
+              raise SystemExit(f"invalid FM-1 identity: {identity}")
           template = Path("web/nrdlr-installer.js").read_text()
           rendered = template.replace("${version}", version)
           rendered, count = re.subn(
