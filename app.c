@@ -1938,10 +1938,12 @@ static void nrdlr_page_strings(char *number, char *count)
 static void draw_midi_page(void)
 {
     char channel[16], cc_number[16], cc_value[16];
+    char page_number[8], page_count[8];
     const char *last_cc_number = "--";
     const char *last_cc_value = "--";
 
     int_text(voice.midi_channel, channel);
+    nrdlr_page_strings(page_number, page_count);
     if (voice.cc_seen) {
         int_text(voice.cc_number, cc_number);
         int_text(voice.cc_value, cc_value);
@@ -1958,7 +1960,9 @@ static void draw_midi_page(void)
         .last_cc_number = last_cc_number,
         .last_cc_value = last_cc_value,
         .gate = gate_source_active() ? "ACTIVE" : "IDLE",
-        .note = "--"
+        .note = "--",
+        .page_number = page_number,
+        .page_count = page_count
     };
     fm_standard_render_midi(&nrdlr_render_ops, &model);
 }
@@ -2211,6 +2215,7 @@ static void draw_ui(void)
     signature = fm_display_signature_mix(signature, voice.credits_page);
     signature = fm_display_signature_mix(signature, voice.midi_page);
     signature = fm_display_signature_mix(signature, voice.stereo_page);
+    signature = fm_display_signature_mix(signature, voice.pages.active_id);
     signature = fm_display_signature_mix(signature, voice.stereo_width);
     signature = fm_display_signature_mix(signature, voice.lfo_page);
     signature = fm_display_signature_mix(signature, voice.developer_ui);

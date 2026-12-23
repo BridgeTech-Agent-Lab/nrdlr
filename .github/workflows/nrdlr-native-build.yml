@@ -315,6 +315,8 @@ jobs:
           grep -Fq 'mirror = true' nrdlr/fm1.toml
           grep -Fq '#define APP_REDRAW' nrdlr/app.h
           grep -Fq 'void app_redraw(void)' nrdlr/app.c
+          grep -Fq 'voice.pages.active_id' nrdlr/app.c
+          grep -Fq '.page_number = page_number' nrdlr/app.c
           if [[ "$GITHUB_REF" == refs/tags/nrdlr-v* ]]; then
             release="${GITHUB_REF_NAME#nrdlr-v}"
             test -n "$release"
