@@ -109,7 +109,7 @@ expect play_led_red 0
 expect home_led 1
 expect stereo_page 1
 expect page_number 1
-expect page_count 2
+expect page_count 3
 expect stereo_width 0
 turn SELECT 1
 wait 30
@@ -131,12 +131,23 @@ wait 30
 expect midi_page 1
 expect stereo_page 0
 expect page_number 2
-expect page_count 2
+expect page_count 3
+tap GLO
+wait 30
+expect main_output_page 1
+expect page_number 3
+expect page_count 3
+expect main_db -24
+expect main_gain_q12 258
+turn K1 3
+wait 30
+expect main_db -21
+expect main_gain_q12 365
 tap GLO
 wait 30
 expect stereo_page 1
 expect page_number 1
-expect page_count 2
+expect page_count 3
 tap PLAY
 wait 30
 expect running 1
@@ -194,11 +205,13 @@ wait 30
 expect midi_page 1
 expect stereo_page 1
 expect page_number 1
+expect page_count 3
 tap GLO
 wait 30
 expect midi_page 1
 expect stereo_page 0
 expect page_number 2
+expect page_count 3
 expect midi_channel 1
 tap OCT+
 wait 30

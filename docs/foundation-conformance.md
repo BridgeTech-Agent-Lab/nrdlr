@@ -7,9 +7,12 @@ correction or capability.
 ## Foundation snapshot
 
 - Source: `https://github.com/BridgeTech-Agent-Lab/foundation`
-- Commit: `e34e882b573d94885fe5dce50e6eef06618fb000`
+- Commit: `60f8551bb20d0bc7de107b0c9890a0a0b3f54b32`
 - Adopted correction: phase, invert, reset, and lock/sync controls are now
   available through the shared LFO contract.
+- Adopted service: the shared `FmMainOutput` trim provides a conservative
+  -24 dB startup attenuation, adjustable up to unity gain from the MAIN
+  OUTPUT page. It is an attenuation stage, not a brick-wall limiter.
 - Copied framework files are listed in `foundation.snapshot`.
 
 ## Adopted Foundation services

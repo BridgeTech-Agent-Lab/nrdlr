@@ -16,6 +16,7 @@
 #include "framework/lfo.h"
 #include "framework/lfo_control.h"
 #include "framework/midi.h"
+#include "framework/output.h"
 #include "framework/page.h"
 #include "framework/render.h"
 #include "identity.h"
@@ -106,6 +107,7 @@ typedef struct {
     FmLfoControl lfo_controls[NRDLR_LFO_COUNT];
     int32_t lfo_values[NRDLR_LFO_COUNT];
     FmFxShell fx;
+    FmMainOutput main_output;
     FoundationLibraryBitCrusher bitcrusher;
     FoundationLibraryKillerBeeFilter killer_bee_filter;
     FoundationLibraryTremolo tremolo;
@@ -143,6 +145,7 @@ enum {
     NRDLR_PAGE_LFO_7 = 11u,
     NRDLR_PAGE_LFO_8 = 12u,
     NRDLR_PAGE_STEREO = 13u,
+    NRDLR_PAGE_MAIN_OUTPUT = 14u,
     NRDLR_PAGE_FAMILY_MIDI = 1u,
     NRDLR_PAGE_FAMILY_FX = 2u,
     NRDLR_PAGE_FAMILY_LFO = 3u,
@@ -153,6 +156,8 @@ static const FmPageDescriptor nrdlr_pages[] = {
     {NRDLR_PAGE_STEREO, NRDLR_PAGE_FAMILY_MIDI, B_GLO, B_HOME,
      FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
     {NRDLR_PAGE_MIDI, NRDLR_PAGE_FAMILY_MIDI, B_GLO, B_HOME,
+     FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
+    {NRDLR_PAGE_MAIN_OUTPUT, NRDLR_PAGE_FAMILY_MIDI, B_GLO, B_HOME,
      FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
     {NRDLR_PAGE_FX_BITCRUSH, NRDLR_PAGE_FAMILY_FX, B_FX, B_HOME,
      FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
@@ -183,7 +188,8 @@ enum { NRDLR_PAGE_DESCRIPTOR_COUNT = sizeof nrdlr_pages /
 
 static void nrdlr_page_activate(uint8_t page)
 {
-    voice.midi_page = page == NRDLR_PAGE_MIDI || page == NRDLR_PAGE_STEREO;
+    voice.midi_page = page == NRDLR_PAGE_MIDI || page == NRDLR_PAGE_STEREO
+        || page == NRDLR_PAGE_MAIN_OUTPUT;
     voice.stereo_page = page == NRDLR_PAGE_STEREO;
     voice.lfo_page = page >= NRDLR_PAGE_LFO_1 && page <= NRDLR_PAGE_LFO_8
         ? (uint8_t)(page - NRDLR_PAGE_LFO_1 + 1u) : 0u;
@@ -1298,6 +1304,13 @@ static void drain_encoders(void)
             voice.stereo_width = (uint8_t)fm_control_clamp(
                 &nrdlr_stereo_width_control,
                 (int32_t)voice.stereo_width + delta);
+        } else if (voice.pages.active_id == NRDLR_PAGE_MAIN_OUTPUT) {
+            int32_t delta = fm_encoder_accelerated_delta(
+                &voice.acceleration[EN_K1], plat_enc(EN_K1));
+            if (delta)
+                fm_main_output_set_db(
+                    &voice.main_output,
+                    (int32_t)voice.main_output.db + delta);
         } else {
             int32_t delta = fm_encoder_accelerated_delta(
                 &voice.acceleration[EN_K1], plat_enc(EN_K1));
@@ -1389,6 +1402,7 @@ void app_init(void)
     foundation_library_killer_bee_filter_init(
         &voice.killer_bee_filter, NRDLR_SAMPLE_RATE);
     foundation_library_tremolo_init(&voice.tremolo, NRDLR_SAMPLE_RATE);
+    fm_main_output_init(&voice.main_output);
     reset_parameters();
     configure_lfos();
     voice.midi_channel = NRDLR_MIDI_CHANNEL_MIN;
@@ -1507,6 +1521,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                            part_compensation_q16(render_parts));
         output_right = qmul(output_right,
                             part_compensation_q16(render_parts));
+        output_left = fm_main_output_apply(&voice.main_output, output_left);
+        output_right = fm_main_output_apply(&voice.main_output, output_right);
         output_left = (output_left * (int32_t)master) / 4096;
         output_right = (output_right * (int32_t)master) / 4096;
         output_left *= 256;
@@ -1965,6 +1981,31 @@ static void draw_stereo_page(void)
     fm_standard_render_stereo(&nrdlr_render_ops, &model);
 }
 
+static void draw_main_output_page(void)
+{
+    char page_number[8], page_count[8], main_db[16];
+
+    nrdlr_page_strings(page_number, page_count);
+    int_text(voice.main_output.db, main_db);
+    cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, C_BLACK);
+    cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
+    cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
+    cv_text(20, 28, &FONT_B, "MAIN OUTPUT", NRDLR_LIME_COLOR);
+    if (page_count[0]) {
+        cv_text(176, 28, &FONT_XS, page_number, NRDLR_LABEL_COLOR);
+        cv_text(190, 28, &FONT_XS, "/", NRDLR_LABEL_COLOR);
+        cv_text(196, 28, &FONT_XS, page_count, NRDLR_LABEL_COLOR);
+    }
+    cv_text(20, 62, &FONT_XS, "MAIN dB", NRDLR_LABEL_COLOR);
+    cv_text(20, 78, &FONT_B, main_db, NRDLR_LIME_COLOR);
+    cv_text(92, 62, &FONT_XS, "DEFAULT", NRDLR_LABEL_COLOR);
+    cv_text(92, 78, &FONT_B, "-24 dB", NRDLR_LIME_COLOR);
+    cv_text(20, 142, &FONT_XS, "K1 MAIN dB", NRDLR_LABEL_COLOR);
+    cv_text(20, 174, &FONT_XS, "ATTENUATION ONLY", NRDLR_LABEL_COLOR);
+    cv_text(20, 214, &FONT_XS, "HOME EXIT", NRDLR_LABEL_COLOR);
+    cv_blit(0, 0);
+}
+
 static void draw_fx_page(void)
 {
     const FmFxDescriptor *effect = fm_fx_shell_selected(&voice.fx);
@@ -2176,6 +2217,9 @@ static void draw_ui(void)
     signature = fm_display_signature_mix(signature, voice.developer_page);
     signature = fm_display_signature_mix(signature, gate_source_active());
     signature = fm_display_signature_mix(signature, voice.midi_channel);
+    signature = fm_display_signature_mix(
+        signature, (uint32_t)(voice.main_output.db - FM_MAIN_OUTPUT_DB_MIN));
+    signature = fm_display_signature_mix(signature, voice.main_output.gain_q12);
     signature = fm_display_signature_mix(signature, voice.cc_seen);
     signature = fm_display_signature_mix(signature, voice.cc_number);
     signature = fm_display_signature_mix(signature, voice.cc_value);
@@ -2227,6 +2271,8 @@ static void draw_ui(void)
     if (voice.midi_page) {
         if (voice.stereo_page)
             draw_stereo_page();
+        else if (voice.pages.active_id == NRDLR_PAGE_MAIN_OUTPUT)
+            draw_main_output_page();
         else
             draw_midi_page();
         return;
@@ -2363,6 +2409,12 @@ int app_expect(const char *what, int *got)
     else if (same_text(what, "midi_page")) *got = voice.midi_page;
     else if (same_text(what, "stereo_page")) *got = voice.stereo_page;
     else if (same_text(what, "stereo_width")) *got = voice.stereo_width;
+    else if (same_text(what, "main_output_page"))
+        *got = voice.pages.active_id == NRDLR_PAGE_MAIN_OUTPUT;
+    else if (same_text(what, "main_db"))
+        *got = voice.main_output.db;
+    else if (same_text(what, "main_gain_q12"))
+        *got = voice.main_output.gain_q12;
     else if (same_text(what, "lfo_page")) *got = voice.lfo_page;
     else if (same_text(what, "page_number")) *got = (int)nrdlr_page_number();
     else if (same_text(what, "page_count")) *got = (int)nrdlr_page_count();
