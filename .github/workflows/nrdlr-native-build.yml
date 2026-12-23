@@ -215,6 +215,8 @@ jobs:
           /tmp/nrdlr-lfo-test
           cc -std=c99 -Wall -Wextra -Werror -Iproject project/framework/lfo_control_test.c -o /tmp/nrdlr-lfo-control-test
           /tmp/nrdlr-lfo-control-test
+          cc -std=c99 -Wall -Wextra -Werror -Iproject project/framework/output_test.c -o /tmp/nrdlr-output-test
+          /tmp/nrdlr-output-test
 
       - name: Overlay NRDLR and Foundation services
         shell: bash
@@ -248,6 +250,7 @@ jobs:
           cp project/framework/credits.h fm1-base/nrdlr/framework/credits.h
           cp project/framework/page.h fm1-base/nrdlr/framework/page.h
           cp project/framework/render.h fm1-base/nrdlr/framework/render.h
+          cp project/framework/output.h fm1-base/nrdlr/framework/output.h
           mkdir -p fm1-base/nrdlr/foundation_library
           cp foundation-library/include/foundation_library/*.h \
             fm1-base/nrdlr/foundation_library/
@@ -534,6 +537,7 @@ jobs:
           test -s nrdlr/framework/credits.h
           test -s nrdlr/framework/page.h
           test -s nrdlr/framework/render.h
+          test -s nrdlr/framework/output.h
           grep -Fq 'fm_gesture_update' nrdlr/app.c
           grep -Fq 'plat_lights(bright_buttons, midi_keys' nrdlr/app.c
           grep -Fq 'LED_PLAY_GREEN' nrdlr/app.c
