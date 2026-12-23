@@ -23,6 +23,7 @@ typedef enum {
 
 typedef struct {
     uint32_t phase_q32;
+    uint32_t phase_offset_q32;
     uint32_t phase_increment_q32;
     uint32_t sample_rate_hz;
     uint32_t rate_q16;
@@ -32,6 +33,8 @@ typedef struct {
     uint16_t depth_q15;
     uint8_t waveform;
     uint8_t unipolar;
+    uint8_t inverted;
+    uint8_t sync_to_master;
     uint8_t enabled;
     uint8_t retrigger_on_note;
 } FmLfo;
@@ -39,6 +42,8 @@ typedef struct {
 typedef struct {
     FmLfo slots[FM_LFO_MAX];
     uint32_t sample_rate_hz;
+    uint32_t sync_phase_q32;
+    uint8_t sync_phase_valid;
     uint8_t count;
 } FmLfoBank;
 
@@ -133,7 +138,7 @@ static inline int32_t fm_lfo_raw_q15(const FmLfo *lfo)
 
     if (!lfo)
         return 0;
-    phase = lfo->phase_q32;
+    phase = lfo->phase_q32 + lfo->phase_offset_q32;
     switch (lfo->waveform) {
     case FM_LFO_SINE:
         return fm_lfo_sine_q15(phase);
@@ -152,6 +157,13 @@ static inline int32_t fm_lfo_raw_q15(const FmLfo *lfo)
     }
 }
 
+static inline void fm_lfo_set_phase_offset_q32(FmLfo *lfo,
+                                                uint32_t phase_q32)
+{
+    if (lfo)
+        lfo->phase_offset_q32 = phase_q32;
+}
+
 static inline void fm_lfo_init(FmLfo *lfo, uint32_t sample_rate_hz)
 {
     if (!lfo)
@@ -163,6 +175,18 @@ static inline void fm_lfo_init(FmLfo *lfo, uint32_t sample_rate_hz)
     lfo->waveform = FM_LFO_SINE;
     lfo->phase_increment_q32 =
         fm_lfo_phase_increment(sample_rate_hz, lfo->rate_q16);
+}
+
+static inline void fm_lfo_set_inverted(FmLfo *lfo, int inverted)
+{
+    if (lfo)
+        lfo->inverted = inverted ? 1u : 0u;
+}
+
+static inline void fm_lfo_set_sync_to_master(FmLfo *lfo, int sync)
+{
+    if (lfo)
+        lfo->sync_to_master = sync ? 1u : 0u;
 }
 
 static inline void fm_lfo_reset(FmLfo *lfo)
@@ -244,6 +268,8 @@ static inline int32_t fm_lfo_sample(FmLfo *lfo)
     }
     raw = fm_lfo_raw_q15(lfo);
     lfo->phase_q32 += lfo->phase_increment_q32;
+    if (lfo->inverted)
+        raw = -raw;
     if (lfo->unipolar)
         raw = (raw + 32768) / 2;
     value = (raw * (int32_t)lfo->depth_q15) / FM_LFO_Q15_MAX;
@@ -273,7 +299,19 @@ static inline FmLfo *fm_lfo_bank_slot(FmLfoBank *bank, uint32_t index)
 
 static inline int32_t fm_lfo_bank_sample(FmLfoBank *bank, uint32_t index)
 {
-    return fm_lfo_sample(fm_lfo_bank_slot(bank, index));
+    FmLfo *lfo = fm_lfo_bank_slot(bank, index);
+
+    if (!lfo)
+        return 0;
+    if (index == 0u) {
+        int32_t value = fm_lfo_sample(lfo);
+        bank->sync_phase_q32 = lfo->phase_q32 - lfo->phase_increment_q32;
+        bank->sync_phase_valid = 1u;
+        return value;
+    }
+    if (lfo->sync_to_master && bank->sync_phase_valid)
+        lfo->phase_q32 = bank->sync_phase_q32;
+    return fm_lfo_sample(lfo);
 }
 
 static inline void fm_lfo_bank_reset(FmLfoBank *bank)
@@ -282,12 +320,14 @@ static inline void fm_lfo_bank_reset(FmLfoBank *bank)
         return;
     for (uint32_t index = 0u; index < bank->count; ++index)
         fm_lfo_reset(&bank->slots[index]);
+    bank->sync_phase_valid = 0u;
 }
 
 static inline void fm_lfo_bank_retrigger(FmLfoBank *bank)
 {
     if (!bank)
         return;
+    bank->sync_phase_valid = 0u;
     for (uint32_t index = 0u; index < bank->count; ++index) {
         if (bank->slots[index].retrigger_on_note)
             fm_lfo_reset(&bank->slots[index]);

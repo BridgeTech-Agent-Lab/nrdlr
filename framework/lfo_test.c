@@ -13,6 +13,7 @@ int main(void)
     FmLfo lfo;
     FmLfoBank bank;
     int32_t value;
+    int32_t master_value;
 
     CHECK(!fm_lfo_bank_init(&bank, 0u, 1u));
     CHECK(!fm_lfo_bank_init(&bank, 48000u, FM_LFO_MAX + 1u));
@@ -68,6 +69,15 @@ int main(void)
     lfo.phase_q32 = 0x80000000u;
     CHECK(fm_lfo_sample(&lfo) == -32768);
 
+    fm_lfo_set_inverted(&lfo, 1);
+    lfo.phase_q32 = 0u;
+    CHECK(fm_lfo_sample(&lfo) == -32767);
+    fm_lfo_set_inverted(&lfo, 0);
+    fm_lfo_set_phase_offset_q32(&lfo, 0x80000000u);
+    lfo.phase_q32 = 0u;
+    CHECK(fm_lfo_sample(&lfo) == -32768);
+    fm_lfo_set_phase_offset_q32(&lfo, 0u);
+
     fm_lfo_set_depth_q15(&lfo, 0u);
     fm_lfo_set_offset_q15(&lfo, 1234);
     lfo.phase_q32 = 0u;
@@ -118,5 +128,17 @@ int main(void)
         CHECK(value >= -32768 && value <= 32767);
     }
     CHECK(fm_lfo_bank_sample(&bank, FM_LFO_MAX) == 0);
+
+    CHECK(fm_lfo_bank_init(&bank, 48000u, 2u));
+    fm_lfo_set_enabled(&bank.slots[0], 1);
+    fm_lfo_set_enabled(&bank.slots[1], 1);
+    fm_lfo_set_waveform(&bank.slots[0], FM_LFO_SQUARE);
+    fm_lfo_set_waveform(&bank.slots[1], FM_LFO_SQUARE);
+    fm_lfo_set_sync_to_master(&bank.slots[1], 1);
+    bank.slots[0].phase_q32 = 0u;
+    bank.slots[1].phase_q32 = 0x80000000u;
+    master_value = fm_lfo_bank_sample(&bank, 0u);
+    value = fm_lfo_bank_sample(&bank, 1u);
+    CHECK(master_value == value);
     return 0;
 }

@@ -13,6 +13,8 @@ int main(void)
     CHECK(control.rate == 0u);
     CHECK(control.depth == 0u);
     CHECK(control.offset == FM_LFO_CONTROL_DEFAULT_OFFSET);
+    CHECK(control.phase == 0u);
+    CHECK(control.mode == 0u);
     CHECK(control.delay == 0u);
     CHECK(fm_lfo_control_rate_q16(&control, 0u) == 655u);
     CHECK(fm_lfo_control_rate_q16(&control, 127u) == 1310720u);
@@ -23,6 +25,9 @@ int main(void)
     control.rate = 64u;
     control.depth = 127u;
     control.offset = 64u;
+    control.phase = 32u;
+    control.mode = FM_LFO_MODE_INVERT | FM_LFO_MODE_RESET |
+                   FM_LFO_MODE_SYNC;
     control.waveform = FM_LFO_TRIANGLE;
     control.enabled = 1u;
     control.retrigger_on_note = 1u;
@@ -30,6 +35,9 @@ int main(void)
     CHECK(lfo.rate_q16 > 655u && lfo.rate_q16 < 1310720u);
     CHECK(lfo.depth_q15 == FM_LFO_Q15_MAX);
     CHECK(lfo.offset_q15 == 0);
+    CHECK(lfo.phase_offset_q32 == (32u << 25));
+    CHECK(lfo.inverted == 1u);
+    CHECK(lfo.sync_to_master == 1u);
     CHECK(lfo.delay_samples == 0u);
     fm_lfo_control_set_delay(&control, &lfo, 127u);
     CHECK(control.delay == 127u);
@@ -38,6 +46,10 @@ int main(void)
     CHECK(lfo.waveform == FM_LFO_TRIANGLE);
     CHECK(lfo.enabled == 1u);
     CHECK(lfo.retrigger_on_note == 1u);
+    fm_lfo_control_set_mode(&control, &lfo, 255u);
+    CHECK(control.mode == 7u);
+    fm_lfo_control_set_phase(&control, &lfo, 255u);
+    CHECK(control.phase == 127u);
 
     fm_lfo_control_set_rate(&control, &lfo, 255u);
     CHECK(control.rate == 127u);

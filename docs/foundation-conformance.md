@@ -1,20 +1,22 @@
 # NRDLR Foundation conformance
 
 NRDLR is an existing product retrofitted to the Foundation inheritance
-contract. Its snapshot remains deliberately pinned until NRDLR needs another
-Foundation correction or capability.
+contract. Its snapshot advances deliberately when NRDLR adopts a Foundation
+correction or capability.
 
 ## Foundation snapshot
 
 - Source: `https://github.com/BridgeTech-Agent-Lab/foundation`
-- Commit: `549c90fdc969e51080531aef29444e6c0baafdb0`
+- Commit: `e34e882b573d94885fe5dce50e6eef06618fb000`
+- Adopted correction: phase, invert, reset, and lock/sync controls are now
+  available through the shared LFO contract.
 - Copied framework files are listed in `foundation.snapshot`.
 
 ## Adopted Foundation services
 
 NRDLR uses the shared control, credits, display, encoder, FX, gesture, LED,
-MIDI, page, persistence, renderer, and delayed LFO services. The product
-workflow runs the corresponding framework tests and host smoke tests.
+MIDI, page, persistence, renderer, and phase/mode-extended LFO services. The
+product workflow runs the corresponding framework tests and host smoke tests.
 
 ## Foundation Library dependency
 
