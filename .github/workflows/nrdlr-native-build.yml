@@ -466,6 +466,13 @@ jobs:
           grep -Fq 'expect lfo1_enabled 0' nrdlr/tests/basic.txt
           grep -Fq 'expect lfo2_enabled 0' nrdlr/tests/basic.txt
           grep -Fq 'expect lfo3_enabled 0' nrdlr/tests/basic.txt
+          grep -Fq 'fm_lfo_control_set_mode(control, lfo' nrdlr/app.c
+          grep -Fq 'fm_lfo_control_set_phase(control, lfo' nrdlr/app.c
+          grep -Fq 'model.phase = phase' nrdlr/app.c
+          grep -Fq 'model.mode = mode' nrdlr/app.c
+          grep -Fq 'ALGO MODE  PRESET PHASE' nrdlr/framework/render.h
+          grep -Fq 'expect lfo_mode 1' nrdlr/tests/basic.txt
+          grep -Fq 'expect lfo_phase 10' nrdlr/tests/basic.txt
           grep -Fq '#include "touch.h"' nrdlr/app.c
           grep -Fq '#include "build_id.h"' nrdlr/app.c
           grep -Fq '#include "identity.h"' nrdlr/app.c

@@ -1255,6 +1255,24 @@ static void drain_encoders(void)
         if (select_delta)
             fm_lfo_control_set_enabled(control, lfo, select_delta > 0);
         delta = fm_encoder_accelerated_delta(
+            &voice.acceleration[EN_ALGO], plat_enc(EN_ALGO));
+        if (delta) {
+            int32_t mode = (int32_t)control->mode +
+                (delta > 0 ? 1 : -1);
+            if (mode < 0)
+                mode = 0;
+            if (mode > 7)
+                mode = 7;
+            fm_lfo_control_set_mode(control, lfo, (uint32_t)mode);
+        }
+        delta = fm_encoder_accelerated_delta(
+            &voice.acceleration[EN_PRESET], plat_enc(EN_PRESET));
+        if (delta)
+            fm_lfo_control_set_phase(control, lfo,
+                (uint32_t)fm_control_clamp(
+                    &nrdlr_lfo_7bit_control,
+                    (int32_t)control->phase + delta));
+        delta = fm_encoder_accelerated_delta(
             &voice.acceleration[EN_K1], plat_enc(EN_K1));
         control->rate = (uint8_t)fm_control_clamp(
             &nrdlr_lfo_7bit_control, (int32_t)control->rate + delta);
@@ -2102,7 +2120,8 @@ static void draw_lfo_page(void)
     };
     uint32_t index = voice.lfo_page - 1u;
     const FmLfoControl *control = &voice.lfo_controls[index];
-    char rate[16], depth[16], delay[16], page_number[8], page_count[8];
+    char rate[16], depth[16], phase[16], delay[16];
+    char mode[8], page_number[8], page_count[8];
     const char *waveform = control->waveform <= FM_LFO_SQUARE
         ? nrdlr_lfo_waveform_name[control->waveform] : "?";
     FmLfoRenderModel model;
@@ -2110,12 +2129,21 @@ static void draw_lfo_page(void)
     nrdlr_page_strings(page_number, page_count);
     int_text(control->rate, rate);
     int_text(control->depth, depth);
+    int_text(control->phase, phase);
     int_text((int32_t)fm_lfo_control_delay_ms(control), delay);
+    mode[0] = control->mode & FM_LFO_MODE_INVERT ? 'I' : '-';
+    mode[1] = '-';
+    mode[2] = control->mode & FM_LFO_MODE_RESET ? 'R' : '-';
+    mode[3] = '-';
+    mode[4] = control->mode & FM_LFO_MODE_SYNC ? 'S' : '-';
+    mode[5] = 0;
     model.destination = destination[index];
     model.enabled = control->enabled ? "ON" : "OFF";
     model.rate = rate;
     model.depth = depth;
     model.waveform = waveform;
+    model.phase = phase;
+    model.mode = mode;
     model.delay = delay;
     model.page_number = page_number;
     model.page_count = page_count;
@@ -2156,6 +2184,10 @@ static void draw_ui(void)
             signature, voice.lfo_controls[index].rate);
         signature = fm_display_signature_mix(
             signature, voice.lfo_controls[index].depth);
+        signature = fm_display_signature_mix(
+            signature, voice.lfo_controls[index].phase);
+        signature = fm_display_signature_mix(
+            signature, voice.lfo_controls[index].mode);
         signature = fm_display_signature_mix(
             signature, voice.lfo_controls[index].delay);
         signature = fm_display_signature_mix(
@@ -2356,6 +2388,12 @@ int app_expect(const char *what, int *got)
     else if (same_text(what, "lfo_depth"))
         *got = voice.lfo_page
             ? voice.lfo_controls[voice.lfo_page - 1u].depth : -1;
+    else if (same_text(what, "lfo_phase"))
+        *got = voice.lfo_page
+            ? voice.lfo_controls[voice.lfo_page - 1u].phase : -1;
+    else if (same_text(what, "lfo_mode"))
+        *got = voice.lfo_page
+            ? voice.lfo_controls[voice.lfo_page - 1u].mode : -1;
     else if (same_text(what, "lfo_delay"))
         *got = voice.lfo_page
             ? voice.lfo_controls[voice.lfo_page - 1u].delay : -1;

@@ -362,6 +362,15 @@ expect lfo1_enabled 0
 midi B3 50 7F
 wait 30
 expect lfo1_enabled 1
+turn ALGO 1
+wait 30
+expect lfo_mode 1
+turn ALGO 1
+wait 30
+expect lfo_mode 2
+turn PRESET 10
+wait 30
+expect lfo_phase 10
 midi B3 51 7F
 wait 30
 expect lfo_rate 127

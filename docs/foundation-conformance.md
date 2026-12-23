@@ -17,6 +17,9 @@ correction or capability.
 NRDLR uses the shared control, credits, display, encoder, FX, gesture, LED,
 MIDI, page, persistence, renderer, and phase/mode-extended LFO services. The
 product workflow runs the corresponding framework tests and host smoke tests.
+Each NRDLR LFO page now follows the Foundation control order: K1/K2/K3/K4
+edit rate, depth, waveform, and delay; PRESETS edits phase; and ALGORITHM
+selects the eight invert/reset/sync mode combinations.
 
 ## Foundation Library dependency
 

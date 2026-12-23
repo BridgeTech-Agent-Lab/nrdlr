@@ -83,6 +83,8 @@ typedef struct {
     const char *rate;
     const char *depth;
     const char *waveform;
+    const char *phase;
+    const char *mode;
     const char *delay;
     const char *page_number;
     const char *page_count;
@@ -331,10 +333,18 @@ static inline void fm_standard_render_lfo(
     fm_render_text(ops, 128, 88, "WAVE", FM_RENDER_LABEL);
     fm_render_text(ops, 128, 104,
                    model->waveform ? model->waveform : "", FM_RENDER_VALUE);
-    fm_render_text(ops, 8, 144, "DELAY", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 144, "PHASE", FM_RENDER_LABEL);
     fm_render_text(ops, 8, 160,
+                   model->phase ? model->phase : "", FM_RENDER_VALUE);
+    fm_render_text(ops, 68, 144, "MODE", FM_RENDER_LABEL);
+    fm_render_text(ops, 68, 160,
+                   model->mode ? model->mode : "", FM_RENDER_VALUE);
+    fm_render_text(ops, 128, 144, "DELAY", FM_RENDER_LABEL);
+    fm_render_text(ops, 128, 160,
                    model->delay ? model->delay : "", FM_RENDER_VALUE);
-    fm_render_text(ops, 8, 204, "K1 RATE  K2 DEPTH  K3 WAVE  K4 DELAY",
+    fm_render_text(ops, 8, 204, "ALGO MODE  PRESET PHASE",
+                   FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 220, "K1 RATE  K2 DEPTH  K3 WAVE  K4 DELAY",
                    FM_RENDER_LABEL);
     fm_render_end(ops);
 }
