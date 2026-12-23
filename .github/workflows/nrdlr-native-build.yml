@@ -313,6 +313,8 @@ jobs:
         run: |
           set -euo pipefail
           grep -Fq 'mirror = true' nrdlr/fm1.toml
+          grep -Fq '#define APP_REDRAW' nrdlr/app.h
+          grep -Fq 'void app_redraw(void)' nrdlr/app.c
           if [[ "$GITHUB_REF" == refs/tags/nrdlr-v* ]]; then
             release="${GITHUB_REF_NAME#nrdlr-v}"
             test -n "$release"

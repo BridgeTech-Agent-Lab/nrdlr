@@ -25,7 +25,9 @@ edit rate, depth, waveform, and delay; PRESETS edits phase; and ALGORITHM
 selects the eight invert/reset/sync mode combinations.
 Development and candidate builds also enable Foundation's screen mirror;
 the generated `fm1.toml` must contain `mirror = true` so exact display PNGs
-can be captured with `tools/fm1_mirror.py`.
+can be captured with `tools/fm1_mirror.py`. NRDLR provides Foundation's
+`APP_REDRAW` hook so dropped or refreshed mirror frames invalidate the shared
+display state and are redrawn correctly.
 
 ## Foundation Library dependency
 

@@ -2345,6 +2345,11 @@ void app_ui_init(void)
     lcd_fill(0, 0, 240, 240, C_BLACK);
 }
 
+void app_redraw(void)
+{
+    fm_display_invalidate(&voice.display);
+}
+
 void app_frame(void)
 {
     if (!voice.boot_sampled) {
