@@ -99,6 +99,13 @@ typedef struct {
 } FmStereoRenderModel;
 
 typedef struct {
+    const char *db;
+    const char *default_db;
+    const char *page_number;
+    const char *page_count;
+} FmMainOutputRenderModel;
+
+typedef struct {
     const char *entry_name;
     const char *page_number;
     const char *page_count;
@@ -370,6 +377,28 @@ static inline void fm_standard_render_stereo(
     fm_render_text(ops, 8, 142, "SELECT WIDTH", FM_RENDER_LABEL);
     fm_render_text(ops, 8, 174, "0 DUAL MONO", FM_RENDER_LABEL);
     fm_render_text(ops, 8, 194, "127 HARD L/R", FM_RENDER_LABEL);
+    fm_render_end(ops);
+}
+
+static inline void fm_standard_render_main_output(
+    const FmStandardRenderOps *ops, const FmMainOutputRenderModel *model)
+{
+    if (!ops || !model)
+        return;
+    fm_render_begin(ops);
+    fm_standard_render_page_indicator(ops, model->page_number,
+                                      model->page_count);
+    fm_render_text(ops, 8, 10, "MAIN OUTPUT", FM_RENDER_TITLE);
+    fm_render_text(ops, 176, 10, "HOME EXIT", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 48, "MAIN dB", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 64, model->db ? model->db : "", FM_RENDER_VALUE);
+    fm_render_text(ops, 88, 48, "DEFAULT", FM_RENDER_LABEL);
+    fm_render_text(ops, 88, 64,
+                   model->default_db ? model->default_db : "",
+                   FM_RENDER_VALUE);
+    fm_render_text(ops, 8, 104, "K1 MAIN dB", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 134, "ATTENUATION ONLY", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 222, "K1 MAIN dB  HOME EXIT", FM_RENDER_DIM);
     fm_render_end(ops);
 }
 

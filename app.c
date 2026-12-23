@@ -1988,26 +1988,15 @@ static void draw_stereo_page(void)
 static void draw_main_output_page(void)
 {
     char page_number[8], page_count[8], main_db[16];
+    FmMainOutputRenderModel model;
 
     nrdlr_page_strings(page_number, page_count);
     int_text(voice.main_output.db, main_db);
-    cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, C_BLACK);
-    cv_rect(9, 8, 222, 224, NRDLR_GRID_COLOR);
-    cv_rect(11, 10, 218, 220, NRDLR_BACKGROUND_COLOR);
-    cv_text(20, 28, &FONT_B, "MAIN OUTPUT", NRDLR_LIME_COLOR);
-    if (page_count[0]) {
-        cv_text(176, 28, &FONT_XS, page_number, NRDLR_LABEL_COLOR);
-        cv_text(190, 28, &FONT_XS, "/", NRDLR_LABEL_COLOR);
-        cv_text(196, 28, &FONT_XS, page_count, NRDLR_LABEL_COLOR);
-    }
-    cv_text(20, 62, &FONT_XS, "MAIN dB", NRDLR_LABEL_COLOR);
-    cv_text(20, 78, &FONT_B, main_db, NRDLR_LIME_COLOR);
-    cv_text(92, 62, &FONT_XS, "DEFAULT", NRDLR_LABEL_COLOR);
-    cv_text(92, 78, &FONT_B, "-24 dB", NRDLR_LIME_COLOR);
-    cv_text(20, 142, &FONT_XS, "K1 MAIN dB", NRDLR_LABEL_COLOR);
-    cv_text(20, 174, &FONT_XS, "ATTENUATION ONLY", NRDLR_LABEL_COLOR);
-    cv_text(20, 214, &FONT_XS, "HOME EXIT", NRDLR_LABEL_COLOR);
-    cv_blit(0, 0);
+    model.db = main_db;
+    model.default_db = "-24 dB";
+    model.page_number = page_number;
+    model.page_count = page_count;
+    fm_standard_render_main_output(&nrdlr_render_ops, &model);
 }
 
 static void draw_fx_page(void)
