@@ -23,6 +23,9 @@ product workflow runs the corresponding framework tests and host smoke tests.
 Each NRDLR LFO page now follows the Foundation control order: K1/K2/K3/K4
 edit rate, depth, waveform, and delay; PRESETS edits phase; and ALGORITHM
 selects the eight invert/reset/sync mode combinations.
+Development and candidate builds also enable Foundation's screen mirror;
+the generated `fm1.toml` must contain `mirror = true` so exact display PNGs
+can be captured with `tools/fm1_mirror.py`.
 
 ## Foundation Library dependency
 

@@ -280,6 +280,13 @@ jobs:
               text, count = re.subn(rf'(?m)^{re.escape(key)}\s*=.*$', replacement, text, count=1)
               if count != 1:
                   raise SystemExit(f"metadata update failed for {key}")
+          if re.search(r'(?m)^mirror\s*=', text):
+              text, count = re.subn(r'(?m)^mirror\s*=.*$',
+                                    'mirror = true', text, count=1)
+              if count != 1:
+                  raise SystemExit("mirror metadata update failed")
+          else:
+              text += "\nmirror = true\n"
           path.write_text(text)
           PY
 
@@ -305,6 +312,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          grep -Fq 'mirror = true' nrdlr/fm1.toml
           if [[ "$GITHUB_REF" == refs/tags/nrdlr-v* ]]; then
             release="${GITHUB_REF_NAME#nrdlr-v}"
             test -n "$release"
