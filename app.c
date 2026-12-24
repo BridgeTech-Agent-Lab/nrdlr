@@ -97,6 +97,10 @@ typedef struct {
     uint8_t cc_value;
     uint8_t stereo_width;
     uint8_t keybed_momentary;
+    uint8_t rec_flash_frames;
+    uint8_t randomized_lfo_count;
+    uint16_t randomize_count;
+    uint32_t random_state;
     uint32_t touch_keys;
     FmPageController pages;
     uint8_t midi_notes[128];
@@ -758,6 +762,89 @@ static void apply_control_values(void)
     voice.trig_mix = normalized_q16(voice.encoder_values[6]);
 }
 
+static uint32_t nrdlr_random_next(void)
+{
+    uint32_t value = voice.random_state;
+
+    if (!value)
+        value = 0x6D2B79F5u;
+    value ^= value << 13;
+    value ^= value >> 17;
+    value ^= value << 5;
+    voice.random_state = value;
+    return value;
+}
+
+static int32_t nrdlr_random_range(int32_t minimum, int32_t maximum)
+{
+    uint32_t span;
+
+    if (maximum <= minimum)
+        return minimum;
+    span = (uint32_t)(maximum - minimum) + 1u;
+    return minimum + (int32_t)(nrdlr_random_next() % span);
+}
+
+static void reset_library_effects(void);
+
+static void randomize_patch(void)
+{
+    uint8_t enabled_lfos = 0u;
+
+    for (uint32_t role = 0u; role < NRDLR_CONTROL_COUNT; ++role) {
+        const FmControlDescriptor *control = &nrdlr_controls[role];
+        voice.encoder_values[role] = nrdlr_random_range(
+            control->minimum, control->maximum);
+    }
+    voice.parts = (uint8_t)nrdlr_random_range(1, NRDLR_PART_LIMIT);
+    voice.stereo_width = (uint8_t)nrdlr_random_range(
+        nrdlr_stereo_width_control.minimum,
+        nrdlr_stereo_width_control.maximum);
+    apply_control_values();
+
+    for (uint32_t index = 0u; index < NRDLR_LFO_COUNT; ++index) {
+        FmLfoControl *control = &voice.lfo_controls[index];
+        FmLfo *lfo = fm_lfo_bank_slot(&voice.lfos, index);
+
+        control->rate = (uint8_t)nrdlr_random_range(0, 127);
+        control->depth = (uint8_t)nrdlr_random_range(0, 127);
+        control->offset = (uint8_t)nrdlr_random_range(0, 127);
+        control->phase = (uint8_t)nrdlr_random_range(0, 127);
+        control->mode = (uint8_t)nrdlr_random_range(0, 7);
+        control->delay = (uint8_t)nrdlr_random_range(0, 127);
+        control->waveform = (uint8_t)nrdlr_random_range(
+            FM_LFO_SINE, FM_LFO_SQUARE);
+        control->unipolar = (uint8_t)nrdlr_random_range(0, 1);
+        control->retrigger_on_note = 0u;
+        control->enabled = nrdlr_random_next() % 10u == 0u;
+        if (control->enabled)
+            ++enabled_lfos;
+        fm_lfo_control_apply(control, lfo);
+    }
+    voice.randomized_lfo_count = enabled_lfos;
+    fm_lfo_bank_reset(&voice.lfos);
+
+    for (uint32_t slot = 0u; slot < voice.fx.effect_count; ++slot) {
+        FmFxInstance *instance = &voice.fx.effects[slot];
+        const FmFxDescriptor *descriptor = instance->descriptor;
+
+        instance->enabled = (uint8_t)(nrdlr_random_next() & 1u);
+        for (uint32_t parameter = 0u;
+             parameter < descriptor->parameter_count; ++parameter) {
+            const FmControlDescriptor *control =
+                &descriptor->parameters[parameter];
+            instance->values[parameter] = nrdlr_random_range(
+                control->minimum, control->maximum);
+        }
+    }
+    fm_main_output_set_db(&voice.main_output,
+                          nrdlr_random_range(FM_MAIN_OUTPUT_DB_MIN,
+                                             FM_MAIN_OUTPUT_DB_MAX));
+    reset_library_effects();
+    voice.randomize_count = (uint16_t)(voice.randomize_count + 1u);
+    voice.rec_flash_frames = 12u;
+}
+
 static int apply_lfo_midi_cc(const FmMidiMessage *message)
 {
     uint32_t relative;
@@ -983,6 +1070,8 @@ static void reset_parameters(void)
     voice.elapsed_samples = 0;
     voice.running = 0;
     voice.keybed_momentary = 0;
+    voice.rec_flash_frames = 0u;
+    voice.randomized_lfo_count = 0u;
     voice.held = 0;
     voice.stereo_width = 0u;
     for (uint32_t role = 0; role < NRDLR_CONTROL_COUNT; ++role)
@@ -1164,6 +1253,10 @@ static void drain_buttons(void)
 
     if (events.long_press & (1u << B_PLAY))
         nrldlr_panic();
+    if (!voice.credits_page && (events.short_press & (1u << B_REC))) {
+        randomize_patch();
+        return;
+    }
     if (voice.developer_ui && (events.pressed & (1u << B_SEL)))
         voice.developer_page ^= 1u;
     if (voice.credits_page) {
@@ -1376,6 +1469,10 @@ static void update_lights(void)
         bright_buttons |= 1u << B_EDIT;
         bright_buttons |= 1u << B_SEL;
     }
+    if (voice.rec_flash_frames) {
+        bright_buttons |= 1u << B_REC;
+        --voice.rec_flash_frames;
+    }
 
     /* Keep PLAY's LED tied to transport state, even while a page is active;
      * HOME is the universal page exit and the page entry button remains lit. */
@@ -1398,6 +1495,7 @@ void app_init(void)
     uint8_t *bytes = (uint8_t *)&voice;
     for (size_t index = 0; index < sizeof voice; ++index)
         bytes[index] = 0;
+    voice.random_state = plat_ms() ^ 0xA5C39E17u;
     foundation_library_bitcrusher_init(&voice.bitcrusher, NRDLR_SAMPLE_RATE);
     foundation_library_killer_bee_filter_init(
         &voice.killer_bee_filter, NRDLR_SAMPLE_RATE);
@@ -2414,6 +2512,12 @@ int app_expect(const char *what, int *got)
         *got = voice.main_output.db;
     else if (same_text(what, "main_gain_q12"))
         *got = voice.main_output.gain_q12;
+    else if (same_text(what, "randomize_count"))
+        *got = voice.randomize_count;
+    else if (same_text(what, "randomized_lfo_count"))
+        *got = voice.randomized_lfo_count;
+    else if (same_text(what, "rec_led"))
+        *got = (voice.leds.bright_buttons & (1u << B_REC)) != 0u;
     else if (same_text(what, "lfo_page")) *got = voice.lfo_page;
     else if (same_text(what, "page_number")) *got = (int)nrdlr_page_number();
     else if (same_text(what, "page_count")) *got = (int)nrdlr_page_count();
