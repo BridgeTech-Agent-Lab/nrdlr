@@ -21,3 +21,12 @@ corrected path passes host and hardware audio checks.
 Follow `docs/nrdlr-performance-measurement.md` to capture worst-case audio
 callback cycles, display frame time, flash, and RAM usage on the FM-1. Host
 render timing is not a substitute for target-cycle measurements.
+
+## Save inspiring random patches
+
+- [ ] Add save/restore slots for randomized patches that are worth keeping.
+  Define the slot count, overwrite behavior, persistence schema/version,
+  and whether mathematical-field controls, active parts, MAIN trim, FX state,
+  LFO state, transport state, and MIDI settings belong to a slot.
+- [ ] Use deferred, versioned persistence and explicit user feedback so a
+  random patch is not silently overwritten or saved on every encoder movement.
