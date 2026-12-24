@@ -108,8 +108,8 @@
       <h3>Release defaults</h3>
       <p>
         NRDLR starts with ARC, root 4324 Hz, shape 0, TAN, motion 8, spread
-        18, four parts, and trig variation 30. All LFOs and the Bit Crusher
-        start disabled.
+        18, four parts, and trig variation 30. MAIN OUTPUT starts at −24 dB.
+        All LFOs and all three effects start disabled.
       </p>
 
       <h3>Gate behavior</h3>
@@ -139,16 +139,17 @@
         remains the transport control, even while a page is open.
       </p>
 
-      <h3>GLO: MIDI and Stereo Width</h3>
+      <h3>GLO: Stereo Width, MIDI, and MAIN OUTPUT</h3>
       <p>
-        Press GLO to open the GLO family. Press GLO again to cycle its two
+        Press GLO to open the GLO family. Press GLO again to cycle its three
         pages. OCT− and OCT+ remain available for changing the part count.
       </p>
       <table>
         <thead><tr><th>Page</th><th>Control</th><th>Function</th></tr></thead>
         <tbody>
-          <tr><td>GLO 1/2 · Stereo Width</td><td>SELECT</td><td>0 is dual-mono; higher values spread the active parts across left and right, up to hard placement at 127</td></tr>
-          <tr><td>GLO 2/2 · MIDI</td><td>K1</td><td>Select MIDI channel 1–16</td></tr>
+          <tr><td>GLO 1/3 · Stereo Width</td><td>SELECT</td><td>0 is dual-mono; higher values spread the active parts across left and right, up to hard placement at 127</td></tr>
+          <tr><td>GLO 2/3 · MIDI</td><td>K1</td><td>Select MIDI channel 1–16</td></tr>
+          <tr><td>GLO 3/3 · MAIN OUTPUT</td><td>K1</td><td>Set the product trim from −24 dB to 0 dB</td></tr>
         </tbody>
       </table>
       <p>
@@ -240,10 +241,10 @@
     <section id="lfo">
       <h2>Eight LFOs</h2>
       <p>
-        Each LFO has independent rate, depth, waveform, delay, and enable
-        controls. All eight slots boot OFF. LFO modulation is bounded and is
-        applied in the audio path; the main display shows effective runtime
-        values for applicable destinations.
+        Each LFO has independent rate, depth, phase, waveform, delay, and
+        invert/reset/sync mode controls. All eight slots boot OFF. LFO
+        modulation is bounded and is applied in the audio path; the main
+        display shows effective runtime values for applicable destinations.
       </p>
       <table>
         <thead><tr><th>Page</th><th>Destination</th></tr></thead>
@@ -266,12 +267,21 @@
           <tr><td>K2</td><td>Depth</td></tr>
           <tr><td>K3</td><td>Waveform: SINE, TRI, SAW+, SAW−, SQUARE</td></tr>
           <tr><td>K4</td><td>Delay before modulation begins, up to approximately 2 seconds</td></tr>
+          <tr><td>PRESET</td><td>Phase offset</td></tr>
+          <tr><td>ALGORITHM</td><td>Invert, reset, and sync mode combination</td></tr>
         </tbody>
       </table>
       <p>
         Field and trig are discrete destinations, so their LFOs morph or scan
         between valid neighboring states rather than producing invalid values.
         LFO 8 affects Bit Crusher RATE only when the Bit Crusher is enabled.
+      </p>
+      <p>
+        Press REC to generate a complete random patch. Main controls, parts,
+        stereo width, MAIN trim, FX parameters and bypass states, and all LFO
+        settings are selected within their declared ranges. Each LFO has a
+        10% chance of starting enabled. Transport and MIDI channel selection
+        are unchanged, and REC briefly confirms the action with its red LED.
       </p>
     </section>
 

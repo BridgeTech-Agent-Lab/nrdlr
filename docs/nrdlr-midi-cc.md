@@ -76,6 +76,12 @@ changing its current rate, depth, waveform, or delay settings. LFO modulation
 is bounded and is applied to the corresponding destination in the audio path;
 the display follows the mathematical-field destinations where applicable.
 
+The FM-1 LFO pages additionally expose phase and the eight combinations of
+invert, reset, and sync through PRESET and ALGORITHM. These controls are
+product-local and do not currently have MIDI CC assignments. REC randomizes
+the complete LFO control state and gives each slot a 10% chance of starting
+enabled; this does not alter the CC map.
+
 LFO 8 modulates the Bit Crusher's RATE control, not its MIX control. It has an
 audible effect only while the Bit Crusher is selected and enabled on the FX
 page. From the FX page, pressing LFO opens directly on the LFO 8 / Bit Crusher

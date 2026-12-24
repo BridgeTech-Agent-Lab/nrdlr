@@ -19,12 +19,13 @@ instrument respond.
 - Shape, spread, motion, root, and trig-variation controls;
 - A moving mathematical field with synchronized keybed animation;
 - Stereo width from dual-mono through moderate spread to hard placement;
-- An integrated Bit Crusher with live modulation support;
+- Bit Crusher, Killer Filter, and Tremolo effects with live modulation support;
 - Eight independent LFOs for field, oscillator, and Bit Crusher destinations.
 
 All eight LFOs start OFF. Each LFO has its own rate, depth, waveform, delay,
-and enable control, so the player can add motion gradually and keep the base
-sound under control.
+phase, and invert/reset/sync mode, so the player can add motion gradually and
+keep the base sound under control. REC can also generate a complete random
+patch; each LFO has a 10% chance of starting enabled.
 
 ## Start exploring
 
@@ -49,13 +50,21 @@ FX pages.
 
 Press LFO to enter the eight-page LFO family. Each page controls one LFO;
 SELECT toggles that LFO, K1 sets rate, K2 sets depth, K3 selects waveform, and
-K4 sets delay. When entering from FX, LFO opens directly on the Bit Crusher
-destination.
+K4 sets delay. PRESET sets phase and ALGORITHM selects the eight combinations
+of invert, reset, and sync. When entering from FX, LFO opens directly on the
+Bit Crusher destination.
 
-GLO opens MIDI management and Stereo Width pages. HOME is the universal page
-exit. PLAY/STOP remains the transport and panic control. MIDI realtime Start,
+GLO opens Stereo Width, MIDI, and MAIN OUTPUT pages. MAIN OUTPUT starts at
+−24 dB and can be raised to unity gain. HOME is the universal page exit.
+PLAY/STOP remains the transport and panic control. MIDI realtime Start,
 Continue, and Stop messages control the drone transport, while incoming MIDI
 notes provide gate sources rather than pitch.
+
+Press REC to generate a new patch within the declared ranges. This changes
+the mathematical-field controls, active parts, stereo width, MAIN trim, FX
+parameters and bypass states, and all LFO settings. It does not change the
+transport state or MIDI channel. REC briefly confirms the action with its red
+LED.
 
 ## MIDI control
 
