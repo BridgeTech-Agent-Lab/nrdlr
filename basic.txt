@@ -12,21 +12,6 @@ expect trig_mix 15480
 expect led_keys 1
 expect play_led_green 1
 
-# REC generates a new playable patch. Main controls, parts, effects, MAIN,
-# and all eight LFO control sets are randomized within their declared ranges;
-# each LFO has a ten-percent enable chance. REC briefly confirms the action
-# with its available red LED.
-tap REC
-expect randomize_count 1
-expect field < 8
-expect root > 0
-expect parts > 0
-expect parts < 9
-expect randomized_lfo_count < 9
-expect rec_led 1
-wait 300
-expect rec_led 0
-
 # MIDI realtime transport is global and is accepted regardless of the
 # selected channel. Continue follows Start; Stop halts the drone.
 midi FA 00 00
@@ -649,3 +634,19 @@ key 0 up
 wait 30
 expect gate_open 1
 release EDIT
+
+# REC generates a new playable patch. Main controls, parts, effects, MAIN,
+# and all eight LFO control sets are randomized within their declared ranges;
+# each LFO has a ten-percent enable chance. REC briefly confirms the action
+# with its available red LED. This remains last so the randomized state cannot
+# invalidate the deterministic scenes above.
+tap REC
+expect randomize_count 1
+expect field <8
+expect root >0
+expect parts >0
+expect parts <9
+expect randomized_lfo_count <9
+expect rec_led 1
+wait 300
+expect rec_led 0
