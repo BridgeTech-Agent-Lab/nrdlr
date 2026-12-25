@@ -111,6 +111,9 @@ typedef struct {
     FmLfoControl lfo_controls[NRDLR_LFO_COUNT];
     int32_t lfo_values[NRDLR_LFO_COUNT];
     FmFxShell fx;
+    uint8_t fx_calibration_page;
+    int32_t fx_calibration_values[3u]
+        [FOUNDATION_LIBRARY_MAX_CALIBRATION_PARAMETERS];
     FmMainOutput main_output;
     FoundationLibraryBitCrusher bitcrusher;
     FoundationLibraryKillerBeeFilter killer_bee_filter;
@@ -198,6 +201,7 @@ static void nrdlr_page_activate(uint8_t page)
     voice.lfo_page = page >= NRDLR_PAGE_LFO_1 && page <= NRDLR_PAGE_LFO_8
         ? (uint8_t)(page - NRDLR_PAGE_LFO_1 + 1u) : 0u;
     if (page >= NRDLR_PAGE_FX_BITCRUSH && page <= NRDLR_PAGE_FX_TREMOLO) {
+        voice.fx_calibration_page = 0u;
         fm_fx_shell_enter(&voice.fx);
         fm_fx_shell_select(&voice.fx, page - NRDLR_PAGE_FX_BITCRUSH);
     } else {
@@ -304,6 +308,47 @@ static const FmFxDescriptor nrdlr_fx_descriptors[] = {
     {310u, "KILLER FILTER", 4u, killer_bee_filter_parameters},
     {320u, "TREMOLO", 4u, tremolo_parameters}
 };
+
+static const FoundationLibraryEffect *const nrdlr_library_effects[] = {
+    &foundation_library_bitcrusher_effect,
+    &foundation_library_killer_bee_filter_effect,
+    &foundation_library_tremolo_effect,
+};
+
+static int same_text(const char *a, const char *b);
+
+static uint32_t nrdlr_fx_calibration_count(uint32_t slot)
+{
+    const FoundationLibraryEffect *effect;
+
+    if (slot >= sizeof nrdlr_library_effects /
+                    sizeof nrdlr_library_effects[0])
+        return 0u;
+    effect = nrdlr_library_effects[slot];
+    if (!effect || !effect->calibration || !effect->calibration->parameters)
+        return 0u;
+    return effect->calibration->parameter_count
+        > FOUNDATION_LIBRARY_MAX_CALIBRATION_PARAMETERS
+        ? FOUNDATION_LIBRARY_MAX_CALIBRATION_PARAMETERS
+        : effect->calibration->parameter_count;
+}
+
+static int32_t nrdlr_fx_calibration_value(uint32_t slot, const char *id,
+                                           int32_t fallback)
+{
+    const FoundationLibraryEffect *effect;
+    uint32_t count = nrdlr_fx_calibration_count(slot);
+
+    if (slot >= sizeof nrdlr_library_effects /
+                    sizeof nrdlr_library_effects[0] || !id)
+        return fallback;
+    effect = nrdlr_library_effects[slot];
+    for (uint32_t index = 0u; index < count; ++index) {
+        if (same_text(effect->calibration->parameters[index].id, id))
+            return voice.fx_calibration_values[slot][index];
+    }
+    return fallback;
+}
 
 static const char *const field_names[8] = {
     "ARC", "DESCENT", "ASCENT", "FOLD",
@@ -948,7 +993,8 @@ static void bitcrusher_process_stereo(int32_t *left, int32_t *right)
 
     voice.bitcrusher.bits = (uint8_t)bits;
     voice.bitcrusher.sample_hold = (uint8_t)hold;
-    voice.bitcrusher.mix = FOUNDATION_LIBRARY_MIX_FULL;
+    voice.bitcrusher.mix = (uint8_t)nrdlr_fx_calibration_value(
+        0u, "mix", FOUNDATION_LIBRARY_MIX_FULL);
     voice.bitcrusher.level = (uint8_t)nrdlr_fx_value(0u, 3u);
     library_left = nrdlr_q16_to_library(*left);
     library_right = nrdlr_q16_to_library(*right);
@@ -973,7 +1019,8 @@ static void killer_bee_filter_process_stereo(int32_t *left, int32_t *right)
     voice.killer_bee_filter.cutoff = (uint8_t)nrdlr_fx_value(1u, 0u);
     voice.killer_bee_filter.q = (uint8_t)nrdlr_fx_value(1u, 1u);
     voice.killer_bee_filter.mode = (uint8_t)nrdlr_fx_value(1u, 2u);
-    voice.killer_bee_filter.mix = FOUNDATION_LIBRARY_MIX_FULL;
+    voice.killer_bee_filter.mix = (uint8_t)nrdlr_fx_calibration_value(
+        1u, "mix", FOUNDATION_LIBRARY_MIX_FULL);
     library_left = nrdlr_q16_to_library(*left);
     library_right = nrdlr_q16_to_library(*right);
     foundation_library_killer_bee_filter_process(
@@ -995,7 +1042,8 @@ static void tremolo_process_stereo(int32_t *left, int32_t *right)
     }
     voice.tremolo.rate = (uint8_t)nrdlr_fx_value(2u, 0u);
     voice.tremolo.depth = (uint8_t)nrdlr_fx_value(2u, 1u);
-    voice.tremolo.mix = FOUNDATION_LIBRARY_MIX_FULL;
+    voice.tremolo.mix = (uint8_t)nrdlr_fx_calibration_value(
+        2u, "mix", FOUNDATION_LIBRARY_MIX_FULL);
     voice.tremolo.mode = (uint8_t)nrdlr_fx_value(2u, 3u)
         ? FOUNDATION_LIBRARY_TREMOLO_MODE_STEREO
         : FOUNDATION_LIBRARY_TREMOLO_MODE_MONO;
@@ -1302,6 +1350,20 @@ static void drain_buttons(void)
         else if (events.short_press & (1u << B_PLAY)) {
             transport_toggle_latched();
         }
+        else if (events.short_press & (1u << B_SEL)) {
+            uint32_t count = nrdlr_fx_calibration_count(voice.fx.selected);
+
+            if (count) {
+                if (voice.fx_calibration_page >= count)
+                    voice.fx_calibration_page = 1u;
+                else
+                    ++voice.fx_calibration_page;
+            }
+        }
+        else if (voice.fx_calibration_page
+                 && (events.pressed & (1u << B_FX))) {
+            voice.fx_calibration_page = 0u;
+        }
         else if (events.pressed & (1u << B_GLO)) {
             nrdlr_page_select(B_GLO);
         } else if (events.pressed & (1u << B_LFO)) {
@@ -1414,6 +1476,31 @@ static void drain_encoders(void)
         return;
     }
     if (voice.fx.active) {
+        uint32_t count = nrdlr_fx_calibration_count(voice.fx.selected);
+
+        if (voice.fx_calibration_page &&
+            voice.fx_calibration_page <= count) {
+            uint32_t index = voice.fx_calibration_page - 1u;
+            const FoundationLibraryCalibrationParameter *parameter =
+                &nrdlr_library_effects[voice.fx.selected]
+                    ->calibration->parameters[index];
+
+            for (uint32_t role = EN_K1; role <= EN_K4; ++role) {
+                int32_t delta = fm_encoder_accelerated_delta(
+                    &voice.acceleration[role], plat_enc((int)role));
+                int32_t next = voice.fx_calibration_values[
+                    voice.fx.selected][index] + delta;
+
+                if (next < parameter->minimum)
+                    next = parameter->minimum;
+                if (next > parameter->maximum)
+                    next = parameter->maximum;
+                if (delta)
+                    voice.fx_calibration_values[voice.fx.selected][index] =
+                        next;
+            }
+            return;
+        }
         int32_t select_delta = fm_encoder_accelerated_delta(
             &voice.acceleration[EN_SELECT], plat_enc(EN_SELECT));
         if (select_delta)
@@ -1452,6 +1539,8 @@ static void update_lights(void)
     if (voice.fx.active) {
         bright_buttons |= 1u << B_FX;
         bright_buttons |= 1u << B_HOME;
+        if (nrdlr_fx_calibration_count(voice.fx.selected))
+            bright_buttons |= 1u << B_SEL;
     }
     if (voice.midi_page) {
         bright_buttons |= 1u << B_GLO;
@@ -1500,6 +1589,18 @@ void app_init(void)
     foundation_library_killer_bee_filter_init(
         &voice.killer_bee_filter, NRDLR_SAMPLE_RATE);
     foundation_library_tremolo_init(&voice.tremolo, NRDLR_SAMPLE_RATE);
+    for (uint32_t slot = 0u;
+         slot < sizeof nrdlr_library_effects /
+                   sizeof nrdlr_library_effects[0]; ++slot) {
+        const FoundationLibraryEffect *effect = nrdlr_library_effects[slot];
+        uint32_t count = nrdlr_fx_calibration_count(slot);
+
+        for (uint32_t index = 0u; index < count; ++index)
+            voice.fx_calibration_values[slot][index] =
+                foundation_library_clamp_calibration_parameter(
+                    &effect->calibration->parameters[index],
+                    effect->calibration->parameters[index].initial);
+    }
     fm_main_output_init(&voice.main_output);
     reset_parameters();
     configure_lfos();
@@ -2097,8 +2198,62 @@ static void draw_main_output_page(void)
     fm_standard_render_main_output(&nrdlr_render_ops, &model);
 }
 
+static void nrdlr_calibration_label(const char *name, char *out)
+{
+    static const char suffix[] = " TRIMPOT";
+    uint32_t length = 0u;
+
+    if (name) {
+        while (*name && length < 23u)
+            out[length++] = *name++;
+    }
+    for (uint32_t index = 0u;
+         suffix[index] && length < 31u; ++index)
+        out[length++] = suffix[index];
+    out[length] = 0;
+}
+
+static void draw_fx_calibration_page(void)
+{
+    const FoundationLibraryEffect *effect =
+        nrdlr_library_effects[voice.fx.selected];
+    uint32_t index = voice.fx_calibration_page - 1u;
+    const FoundationLibraryCalibrationParameter *parameter =
+        &effect->calibration->parameters[index];
+    char page[8], pages[8], value[16], label[32];
+
+    int_text((int32_t)voice.fx_calibration_page, page);
+    int_text((int32_t)nrdlr_fx_calibration_count(voice.fx.selected), pages);
+    int_text(voice.fx_calibration_values[voice.fx.selected][index], value);
+    nrdlr_calibration_label(parameter->name, label);
+    fm_render_begin(&nrdlr_render_ops);
+    fm_render_text(&nrdlr_render_ops, 8, 10, "FX CAL", FM_RENDER_TITLE);
+    fm_render_text(&nrdlr_render_ops, 132, 10, page,
+                   FM_RENDER_SMALL_VALUE);
+    fm_render_text(&nrdlr_render_ops, 144, 10, "/", FM_RENDER_LABEL);
+    fm_render_text(&nrdlr_render_ops, 152, 10, pages,
+                   FM_RENDER_SMALL_VALUE);
+    fm_render_text(&nrdlr_render_ops, 176, 10, "HOME EXIT",
+                   FM_RENDER_LABEL);
+    fm_render_text(&nrdlr_render_ops, 8, 42, effect->name,
+                   FM_RENDER_HEADING);
+    fm_render_text(&nrdlr_render_ops, 8, 104, label, FM_RENDER_LABEL);
+    fm_render_text(&nrdlr_render_ops, 8, 128, value, FM_RENDER_VALUE);
+    fm_render_text(&nrdlr_render_ops, 72, 128, parameter->unit,
+                   FM_RENDER_UNIT);
+    fm_render_text(&nrdlr_render_ops, 8, 202, "SEL: NEXT CALIBRATE",
+                   FM_RENDER_LABEL);
+    fm_render_text(&nrdlr_render_ops, 8, 222, "FX: NORMAL FX PAGE",
+                   FM_RENDER_LABEL);
+    fm_render_end(&nrdlr_render_ops);
+}
+
 static void draw_fx_page(void)
 {
+    if (voice.fx_calibration_page) {
+        draw_fx_calibration_page();
+        return;
+    }
     const FmFxDescriptor *effect = fm_fx_shell_selected(&voice.fx);
     char formatted[FM_FX_PARAMETER_COUNT][16];
     char selected[16];
@@ -2340,11 +2495,18 @@ static void draw_ui(void)
     signature = fm_display_signature_mix(signature, voice.fx.active);
     signature = fm_display_signature_mix(signature, voice.fx.selected);
     signature = fm_display_signature_mix(signature,
+                                         voice.fx_calibration_page);
+    signature = fm_display_signature_mix(signature,
                                          fm_fx_shell_enabled(&voice.fx));
     for (uint32_t parameter = 0; parameter < FM_FX_PARAMETER_COUNT;
          ++parameter)
         signature = fm_display_signature_mix(
             signature, (uint32_t)fm_fx_shell_value(&voice.fx, parameter));
+    for (uint32_t index = 0u;
+         index < FOUNDATION_LIBRARY_MAX_CALIBRATION_PARAMETERS; ++index)
+        signature = fm_display_signature_mix(
+            signature, (uint32_t)voice.fx_calibration_values[
+                voice.fx.selected][index]);
     signature = fm_display_signature_mix(signature, voice.parts);
     if (voice.running) {
         for (uint32_t index = 0; index < NRDLR_LFO_COUNT; ++index)
@@ -2583,6 +2745,8 @@ int app_expect(const char *what, int *got)
     else if (same_text(what, "home_led"))
         *got = (voice.leds.bright_buttons & (1u << B_HOME)) != 0u;
     else if (same_text(what, "fx_page")) *got = voice.fx.active;
+    else if (same_text(what, "fx_cal_page"))
+        *got = voice.fx_calibration_page;
     else if (same_text(what, "fx_selected"))
         *got = voice.fx.active ? (int)voice.fx.selected : -1;
     else if (same_text(what, "fx_enabled"))
@@ -2592,6 +2756,14 @@ int app_expect(const char *what, int *got)
              && what[6] == 'a' && what[7] == 'm' && what[8] >= '0'
              && what[8] <= '3' && what[9] == 0)
         *got = fm_fx_shell_value(&voice.fx, what[8] - '0');
+    else if (what[0] == 'f' && what[1] == 'x' && what[2] == '_'
+             && what[3] == 'c' && what[4] == 'a' && what[5] == 'l'
+             && what[6] == '_' && what[7] == 'p' && what[8] == 'a'
+             && what[9] == 'r' && what[10] == 'a' && what[11] == 'm'
+             && what[13] == 0 && what[12] >= '0'
+             && what[12] < '0' + FOUNDATION_LIBRARY_MAX_CALIBRATION_PARAMETERS)
+        *got = voice.fx_calibration_values[voice.fx.selected]
+            [what[12] - '0'];
     else if (same_text(what, "note")) *got = -1;
     else if (same_text(what, "app_name")) *got = 5;
     else return 0;

@@ -30,6 +30,7 @@ expect fx_page 1
 expect play_led_green 1
 expect play_led_red 0
 expect fx_led 1
+expect sel_led 1
 expect home_led 1
 expect fx_selected 0
 expect page_number 1
@@ -69,6 +70,13 @@ wait 30
 expect fx_enabled 1
 tap SEL
 wait 30
+expect fx_cal_page 1
+expect fx_cal_param0 127
+turn K1 -1
+expect fx_cal_param0 126
+tap FX
+wait 30
+expect fx_cal_page 0
 expect fx_selected 0
 tap FX
 wait 30
@@ -79,6 +87,16 @@ expect fx_param0 64
 expect fx_param1 32
 expect fx_param2 0
 expect fx_param3 127
+tap SEL
+wait 30
+expect fx_cal_page 1
+expect fx_cal_param0 127
+turn K1 -1
+expect fx_cal_param0 126
+tap FX
+wait 30
+expect fx_cal_page 0
+expect fx_selected 1
 tap FX
 wait 30
 expect fx_selected 2
@@ -88,6 +106,16 @@ expect fx_param0 32
 expect fx_param1 64
 expect fx_param2 127
 expect fx_param3 0
+tap SEL
+wait 30
+expect fx_cal_page 1
+expect fx_cal_param0 127
+turn K1 -1
+expect fx_cal_param0 126
+tap FX
+wait 30
+expect fx_cal_page 0
+expect fx_selected 2
 tap FX
 wait 30
 expect fx_selected 0

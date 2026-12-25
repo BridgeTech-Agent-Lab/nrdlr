@@ -48,6 +48,11 @@ selected effect, and K1–K4 control its available parameters. Effects start OFF
 process in the order Bit Crusher, Killer Filter, and Tremolo. HOME exits the
 FX pages.
 
+When the selected effect has calibration metadata, press SEL to open its `FX CAL`
+page. SEL advances through calibration pages, FX returns to the normal page for
+that effect, and HOME exits the FX family. Calibration controls are maintainer
+trimpots, not normal performance parameters.
+
 Press LFO to enter the eight-page LFO family. Each page controls one LFO;
 SELECT toggles that LFO, K1 sets rate, K2 sets depth, K3 selects waveform, and
 K4 sets delay. PRESET sets phase and ALGORITHM selects the eight combinations
