@@ -295,12 +295,16 @@ static inline void fm_standard_render_fx(
                    FM_RENDER_SMALL_VALUE);
     fm_render_text(ops, 82, 72, "SELECT ON/OFF", FM_RENDER_LABEL);
     fm_render_text(ops, 8, 96, "PRESS FX TO CYCLE", FM_RENDER_LABEL);
+    uint32_t visible_parameter = 0u;
     for (uint32_t parameter = 0; parameter < FM_FX_PARAMETER_COUNT;
          ++parameter) {
-        int32_t x = 8 + (int32_t)parameter * 60;
         const FmControlDescriptor *control = model->effect &&
                 parameter < model->effect->parameter_count
             ? &model->effect->parameters[parameter] : 0;
+        if (!control || (control->flags & FM_CONTROL_INTERNAL))
+            continue;
+        int32_t x = 8 + (int32_t)visible_parameter * 60;
+        visible_parameter++;
         const char *name = control &&
                 !(control->flags & FM_CONTROL_INTERNAL)
             ? control->name : "";
