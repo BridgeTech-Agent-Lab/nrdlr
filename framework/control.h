@@ -6,7 +6,8 @@
 
 enum {
     FM_CONTROL_EDITABLE = 1u << 0,
-    FM_CONTROL_SIGNED = 1u << 1
+    FM_CONTROL_SIGNED = 1u << 1,
+    FM_CONTROL_INTERNAL = 1u << 2
 };
 
 typedef struct {

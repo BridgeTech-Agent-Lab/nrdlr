@@ -44,7 +44,7 @@ keyboard.
 ## Effects, LFOs, and pages
 
 Press FX to open and cycle the effect pages. SELECT enables or bypasses the
-selected effect, and K1–K4 control its parameters. Effects start OFF and
+selected effect, and K1–K4 control its available parameters. Effects start OFF and
 process in the order Bit Crusher, Killer Filter, and Tremolo. HOME exits the
 FX pages.
 

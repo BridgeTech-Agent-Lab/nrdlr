@@ -281,7 +281,7 @@ static const FmMidiCcRoute nrdlr_cc_routes[] = {
 static const FmControlDescriptor bitcrusher_parameters[] = {
     {20u, "BITS", "bits", 1, 16, 12, FM_CONTROL_EDITABLE},
     {21u, "RATE", "hold", 0, 127, 0, FM_CONTROL_EDITABLE},
-    {22u, "MIX", "percent", 0, 127, 127, FM_CONTROL_EDITABLE},
+    {22u, "MIX", "percent", 0, 127, 127, FM_CONTROL_INTERNAL},
     {23u, "LEVEL", "percent", 0, 127, 127, FM_CONTROL_EDITABLE}
 };
 
@@ -289,13 +289,13 @@ static const FmControlDescriptor killer_bee_filter_parameters[] = {
     {310u, "CUTOFF", "frequency", 0, 127, 64, FM_CONTROL_EDITABLE},
     {311u, "Q", "resonance", 0, 127, 32, FM_CONTROL_EDITABLE},
     {312u, "MODE", "low/band/notch/high", 0, 3, 0, FM_CONTROL_EDITABLE},
-    {313u, "MIX", "dry/wet", 0, 127, 127, FM_CONTROL_EDITABLE}
+    {313u, "MIX", "dry/wet", 0, 127, 127, FM_CONTROL_INTERNAL}
 };
 
 static const FmControlDescriptor tremolo_parameters[] = {
     {320u, "RATE", "rate", 0, 127, 32, FM_CONTROL_EDITABLE},
     {321u, "DEPTH", "depth", 0, 127, 64, FM_CONTROL_EDITABLE},
-    {322u, "MIX", "dry/wet", 0, 127, 127, FM_CONTROL_EDITABLE},
+    {322u, "MIX", "dry/wet", 0, 127, 127, FM_CONTROL_INTERNAL},
     {323u, "MODE", "mono/stereo", 0, 1, 0, FM_CONTROL_EDITABLE}
 };
 
@@ -948,7 +948,7 @@ static void bitcrusher_process_stereo(int32_t *left, int32_t *right)
 
     voice.bitcrusher.bits = (uint8_t)bits;
     voice.bitcrusher.sample_hold = (uint8_t)hold;
-    voice.bitcrusher.mix = (uint8_t)nrdlr_fx_value(0u, 2u);
+    voice.bitcrusher.mix = FOUNDATION_LIBRARY_MIX_FULL;
     voice.bitcrusher.level = (uint8_t)nrdlr_fx_value(0u, 3u);
     library_left = nrdlr_q16_to_library(*left);
     library_right = nrdlr_q16_to_library(*right);
@@ -973,7 +973,7 @@ static void killer_bee_filter_process_stereo(int32_t *left, int32_t *right)
     voice.killer_bee_filter.cutoff = (uint8_t)nrdlr_fx_value(1u, 0u);
     voice.killer_bee_filter.q = (uint8_t)nrdlr_fx_value(1u, 1u);
     voice.killer_bee_filter.mode = (uint8_t)nrdlr_fx_value(1u, 2u);
-    voice.killer_bee_filter.mix = (uint8_t)nrdlr_fx_value(1u, 3u);
+    voice.killer_bee_filter.mix = FOUNDATION_LIBRARY_MIX_FULL;
     library_left = nrdlr_q16_to_library(*left);
     library_right = nrdlr_q16_to_library(*right);
     foundation_library_killer_bee_filter_process(
@@ -995,7 +995,7 @@ static void tremolo_process_stereo(int32_t *left, int32_t *right)
     }
     voice.tremolo.rate = (uint8_t)nrdlr_fx_value(2u, 0u);
     voice.tremolo.depth = (uint8_t)nrdlr_fx_value(2u, 1u);
-    voice.tremolo.mix = (uint8_t)nrdlr_fx_value(2u, 2u);
+    voice.tremolo.mix = FOUNDATION_LIBRARY_MIX_FULL;
     voice.tremolo.mode = (uint8_t)nrdlr_fx_value(2u, 3u)
         ? FOUNDATION_LIBRARY_TREMOLO_MODE_STEREO
         : FOUNDATION_LIBRARY_TREMOLO_MODE_MONO;
@@ -2111,7 +2111,7 @@ static void draw_fx_page(void)
                 parameter < effect->parameter_count
             ? &effect->parameters[parameter] : 0;
         int32_t value = fm_fx_shell_value(&voice.fx, parameter);
-        if (control) {
+        if (control && !(control->flags & FM_CONTROL_INTERNAL)) {
             int32_t range = control->maximum - control->minimum;
             int32_t bar = range > 0
                 ? (value - control->minimum) * 40 / range : 0;
@@ -2232,13 +2232,19 @@ static void draw_developer_page(void)
             cv_text(54, 154, &FONT_B, effect ? effect->name : "NONE",
                     NRDLR_LIME_COLOR);
         }
+        const FmFxDescriptor *effect = fm_fx_shell_selected(&voice.fx);
         for (uint32_t parameter = 0; parameter < FM_FX_PARAMETER_COUNT;
              ++parameter) {
+            const FmControlDescriptor *control = effect &&
+                    parameter < effect->parameter_count
+                ? &effect->parameters[parameter] : 0;
             int32_t x = 18 + (int32_t)(parameter % 2u) * 108;
             int32_t y = 180 + (int32_t)(parameter / 2u) * 20;
-            int_text(fm_fx_shell_value(&voice.fx, parameter), value);
-            cv_text(x, y, &FONT_XS, value, NRDLR_LIME_COLOR);
-            cv_text(x + 38, y, &FONT_XS, "FX", NRDLR_LABEL_COLOR);
+            if (control && !(control->flags & FM_CONTROL_INTERNAL)) {
+                int_text(fm_fx_shell_value(&voice.fx, parameter), value);
+                cv_text(x, y, &FONT_XS, value, NRDLR_LIME_COLOR);
+                cv_text(x + 38, y, &FONT_XS, "FX", NRDLR_LABEL_COLOR);
+            }
         }
     }
     cv_blit(0, 0);

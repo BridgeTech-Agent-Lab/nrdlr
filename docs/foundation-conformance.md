@@ -32,11 +32,14 @@ display state and are redrawn correctly.
 ## Foundation Library dependency
 
 NRDLR pins Foundation Library commit
-`a64a4acd27819b03b85c634faeb57abcd63b182a` for its Bit Crusher, Killer Filter,
-and Tremolo. The product retains its existing UI controls and Q16 voice
+`66feccfefa9e7581912906ac658fd81c5c53d5d8` for its Bit Crusher, Killer Filter,
+and Tremolo. The product retains its existing parameter indices and Q16 voice
 pipeline, using a narrow Q16 to signed-24-bit adapter at the FX boundary. The
 registered effect algorithms, parameter definitions, lifecycle state, and
-no-cross-mix lane contracts are Library-owned.
+no-cross-mix lane contracts are Library-owned. Legacy MIX slots remain stored
+for compatibility but are internal calibration controls: the player FX page
+does not render or edit them, and the DSP boundary always supplies the
+Library's full-wet value. A dedicated trimpot page is a later product UI task.
 
 ## Intentionally omitted Foundation services
 

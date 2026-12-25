@@ -8,7 +8,7 @@ int main(void)
     static const FmControlDescriptor parameters[] = {
         {10u, "DRIVE", "percent", 0, 100, 25, FM_CONTROL_EDITABLE},
         {11u, "TONE", "percent", 0, 100, 50, FM_CONTROL_EDITABLE},
-        {12u, "MIX", "percent", 0, 100, 75, FM_CONTROL_EDITABLE},
+        {12u, "MIX", "percent", 0, 100, 75, FM_CONTROL_INTERNAL},
         {13u, "MODE", "detents", -2, 2, 0,
          FM_CONTROL_EDITABLE | FM_CONTROL_SIGNED}
     };
@@ -32,6 +32,9 @@ int main(void)
     CHECK(fm_fx_shell_is_active(&shell));
     CHECK(fm_fx_shell_adjust(&shell, 0u, 10));
     CHECK(fm_fx_shell_value(&shell, 0u) == 35);
+    CHECK(fm_fx_shell_value(&shell, 2u) == 75);
+    CHECK(!fm_fx_shell_adjust(&shell, 2u, 10));
+    CHECK(fm_fx_shell_value(&shell, 2u) == 75);
     CHECK(fm_fx_shell_adjust(&shell, 0u, -100));
     CHECK(fm_fx_shell_value(&shell, 0u) == 0);
     CHECK(fm_fx_shell_adjust(&shell, 3u, -2));

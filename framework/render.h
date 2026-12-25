@@ -298,19 +298,24 @@ static inline void fm_standard_render_fx(
     for (uint32_t parameter = 0; parameter < FM_FX_PARAMETER_COUNT;
          ++parameter) {
         int32_t x = 8 + (int32_t)parameter * 60;
-        const char *name = model->effect &&
+        const FmControlDescriptor *control = model->effect &&
                 parameter < model->effect->parameter_count
-            ? model->effect->parameters[parameter].name : "--";
+            ? &model->effect->parameters[parameter] : 0;
+        const char *name = control &&
+                !(control->flags & FM_CONTROL_INTERNAL)
+            ? control->name : "";
+        const char *value = control &&
+                !(control->flags & FM_CONTROL_INTERNAL)
+            ? model->parameter_values[parameter] : "";
         fm_render_text(ops, x, 142, name, FM_RENDER_LABEL);
-        fm_render_text(ops, x, 158,
-                       model->parameter_values[parameter]
-                           ? model->parameter_values[parameter] : "",
-                       FM_RENDER_VALUE);
-        fm_render_rect(ops, x, 188, 40, 3, FM_RENDER_BAR_BACKGROUND);
-        fm_render_rect(ops, x, 188, model->parameter_bars[parameter], 3,
-                       FM_RENDER_BAR_VALUE);
+        fm_render_text(ops, x, 158, value ? value : "", FM_RENDER_VALUE);
+        if (control && !(control->flags & FM_CONTROL_INTERNAL)) {
+            fm_render_rect(ops, x, 188, 40, 3, FM_RENDER_BAR_BACKGROUND);
+            fm_render_rect(ops, x, 188, model->parameter_bars[parameter], 3,
+                           FM_RENDER_BAR_VALUE);
+        }
     }
-    fm_render_text(ops, 8, 222, "K1-K4 EDIT PARAMETERS", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 222, "K1-K4 EDIT AVAILABLE", FM_RENDER_LABEL);
     fm_render_end(ops);
 }
 

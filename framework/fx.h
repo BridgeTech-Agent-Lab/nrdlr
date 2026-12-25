@@ -147,6 +147,8 @@ static inline int fm_fx_shell_adjust(FmFxShell *shell, uint32_t parameter,
     if (parameter >= descriptor->parameter_count)
         return 0;
     control = &descriptor->parameters[parameter];
+    if (!(control->flags & FM_CONTROL_EDITABLE))
+        return 0;
     before = instance->values[parameter];
     after = fm_control_clamp(control, before + delta);
     instance->values[parameter] = after;
