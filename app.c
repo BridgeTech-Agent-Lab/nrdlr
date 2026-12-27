@@ -8,6 +8,7 @@
 #include "foundation_library/tremolo.h"
 #include "framework/control.h"
 #include "framework/cc.h"
+#include "framework/calibration.h"
 #include "framework/display.h"
 #include "framework/encoder.h"
 #include "framework/fx.h"
@@ -111,7 +112,7 @@ typedef struct {
     FmLfoControl lfo_controls[NRDLR_LFO_COUNT];
     int32_t lfo_values[NRDLR_LFO_COUNT];
     FmFxShell fx;
-    uint8_t fx_calibration_page;
+    FmCalibrationState fx_calibration;
     int32_t fx_calibration_values[3u]
         [FOUNDATION_LIBRARY_MAX_CALIBRATION_PARAMETERS];
     FmMainOutput main_output;
@@ -200,8 +201,8 @@ static void nrdlr_page_activate(uint8_t page)
     voice.stereo_page = page == NRDLR_PAGE_STEREO;
     voice.lfo_page = page >= NRDLR_PAGE_LFO_1 && page <= NRDLR_PAGE_LFO_8
         ? (uint8_t)(page - NRDLR_PAGE_LFO_1 + 1u) : 0u;
+    fm_calibration_exit(&voice.fx_calibration);
     if (page >= NRDLR_PAGE_FX_BITCRUSH && page <= NRDLR_PAGE_FX_TREMOLO) {
-        voice.fx_calibration_page = 0u;
         fm_fx_shell_enter(&voice.fx);
         fm_fx_shell_select(&voice.fx, page - NRDLR_PAGE_FX_BITCRUSH);
     } else {
@@ -215,6 +216,7 @@ static void nrdlr_page_exit(void)
     voice.midi_page = 0u;
     voice.stereo_page = 0u;
     voice.lfo_page = 0u;
+    fm_calibration_exit(&voice.fx_calibration);
     fm_fx_shell_exit(&voice.fx);
     fm_page_controller_exit(&voice.pages);
 }
@@ -317,34 +319,70 @@ static const FoundationLibraryEffect *const nrdlr_library_effects[] = {
 
 static int same_text(const char *a, const char *b);
 
-static uint32_t nrdlr_fx_calibration_count(uint32_t slot)
+static const FoundationLibraryCalibrationDescriptor *
+nrdlr_library_calibration(uint32_t slot)
 {
     const FoundationLibraryEffect *effect;
 
     if (slot >= sizeof nrdlr_library_effects /
                     sizeof nrdlr_library_effects[0])
-        return 0u;
+        return 0;
     effect = nrdlr_library_effects[slot];
-    if (!effect || !effect->calibration || !effect->calibration->parameters)
-        return 0u;
-    return effect->calibration->parameter_count
-        > FOUNDATION_LIBRARY_MAX_CALIBRATION_PARAMETERS
-        ? FOUNDATION_LIBRARY_MAX_CALIBRATION_PARAMETERS
-        : effect->calibration->parameter_count;
+    return effect ? effect->calibration : 0;
+}
+
+/* Translate Library metadata into Foundation's product-neutral descriptor.
+ * NRDLR owns the stored values; Foundation owns navigation, bounds, and
+ * rendering behavior. */
+static FmCalibrationDescriptor nrdlr_calibration_descriptor;
+static FmCalibrationParameter nrdlr_calibration_parameters[
+    FM_CALIBRATION_MAX_PARAMETERS];
+
+static const FmCalibrationDescriptor *nrdlr_calibration_for_selected(
+    uint32_t slot)
+{
+    const FoundationLibraryCalibrationDescriptor *source =
+        nrdlr_library_calibration(slot);
+    uint32_t count;
+
+    nrdlr_calibration_descriptor.parameter_count = 0u;
+    nrdlr_calibration_descriptor.parameters = 0;
+    if (!source || !source->parameters)
+        return &nrdlr_calibration_descriptor;
+    count = source->parameter_count;
+    if (count > FM_CALIBRATION_MAX_PARAMETERS)
+        count = FM_CALIBRATION_MAX_PARAMETERS;
+    for (uint32_t index = 0u; index < count; ++index) {
+        const FoundationLibraryCalibrationParameter *parameter =
+            &source->parameters[index];
+        nrdlr_calibration_parameters[index].id = parameter->id;
+        nrdlr_calibration_parameters[index].name = parameter->name;
+        nrdlr_calibration_parameters[index].unit = parameter->unit;
+        nrdlr_calibration_parameters[index].minimum = parameter->minimum;
+        nrdlr_calibration_parameters[index].maximum = parameter->maximum;
+        nrdlr_calibration_parameters[index].initial = parameter->initial;
+    }
+    nrdlr_calibration_descriptor.parameter_count = (uint8_t)count;
+    nrdlr_calibration_descriptor.parameters = nrdlr_calibration_parameters;
+    return &nrdlr_calibration_descriptor;
+}
+
+static uint32_t nrdlr_fx_calibration_count(uint32_t slot)
+{
+    return fm_calibration_page_count(nrdlr_calibration_for_selected(slot));
 }
 
 static int32_t nrdlr_fx_calibration_value(uint32_t slot, const char *id,
                                            int32_t fallback)
 {
-    const FoundationLibraryEffect *effect;
-    uint32_t count = nrdlr_fx_calibration_count(slot);
+    const FmCalibrationDescriptor *calibration =
+        nrdlr_calibration_for_selected(slot);
+    uint32_t count = fm_calibration_page_count(calibration);
 
-    if (slot >= sizeof nrdlr_library_effects /
-                    sizeof nrdlr_library_effects[0] || !id)
+    if (!id)
         return fallback;
-    effect = nrdlr_library_effects[slot];
     for (uint32_t index = 0u; index < count; ++index) {
-        if (same_text(effect->calibration->parameters[index].id, id))
+        if (same_text(calibration->parameters[index].id, id))
             return voice.fx_calibration_values[slot][index];
     }
     return fallback;
@@ -1351,18 +1389,13 @@ static void drain_buttons(void)
             transport_toggle_latched();
         }
         else if (events.short_press & (1u << B_SEL)) {
-            uint32_t count = nrdlr_fx_calibration_count(voice.fx.selected);
-
-            if (count) {
-                if (voice.fx_calibration_page >= count)
-                    voice.fx_calibration_page = 1u;
-                else
-                    ++voice.fx_calibration_page;
-            }
+            (void)fm_calibration_advance(
+                &voice.fx_calibration,
+                nrdlr_calibration_for_selected(voice.fx.selected));
         }
-        else if (voice.fx_calibration_page
+        else if (fm_calibration_active(&voice.fx_calibration)
                  && (events.pressed & (1u << B_FX))) {
-            voice.fx_calibration_page = 0u;
+            fm_calibration_exit(&voice.fx_calibration);
         }
         else if (events.pressed & (1u << B_GLO)) {
             nrdlr_page_select(B_GLO);
@@ -1476,26 +1509,30 @@ static void drain_encoders(void)
         return;
     }
     if (voice.fx.active) {
-        uint32_t count = nrdlr_fx_calibration_count(voice.fx.selected);
+        const FmCalibrationDescriptor *calibration =
+            nrdlr_calibration_for_selected(voice.fx.selected);
 
-        if (voice.fx_calibration_page &&
-            voice.fx_calibration_page <= count) {
-            uint32_t index = voice.fx_calibration_page - 1u;
-            const FoundationLibraryCalibrationParameter *parameter =
-                &nrdlr_library_effects[voice.fx.selected]
-                    ->calibration->parameters[index];
+        if (fm_calibration_active(&voice.fx_calibration)) {
+            uint8_t page = voice.fx_calibration.page;
+            const FmCalibrationParameter *parameter =
+                fm_calibration_parameter(calibration, page);
+            uint32_t index;
+
+            if (!parameter) {
+                fm_calibration_exit(&voice.fx_calibration);
+                return;
+            }
+            index = (uint32_t)page - 1u;
 
             for (uint32_t role = EN_K1; role <= EN_K4; ++role) {
                 int32_t delta = fm_encoder_accelerated_delta(
                     &voice.acceleration[role], plat_enc((int)role));
-                int32_t next = voice.fx_calibration_values[
-                    voice.fx.selected][index] + delta;
+                int32_t next;
 
-                if (next < parameter->minimum)
-                    next = parameter->minimum;
-                if (next > parameter->maximum)
-                    next = parameter->maximum;
-                if (delta)
+                if (delta && fm_calibration_adjust(
+                        calibration, page,
+                        voice.fx_calibration_values[voice.fx.selected][index],
+                        delta, &next))
                     voice.fx_calibration_values[voice.fx.selected][index] =
                         next;
             }
@@ -1592,16 +1629,17 @@ void app_init(void)
     for (uint32_t slot = 0u;
          slot < sizeof nrdlr_library_effects /
                    sizeof nrdlr_library_effects[0]; ++slot) {
-        const FoundationLibraryEffect *effect = nrdlr_library_effects[slot];
-        uint32_t count = nrdlr_fx_calibration_count(slot);
+        const FmCalibrationDescriptor *calibration =
+            nrdlr_calibration_for_selected(slot);
+        uint32_t count = fm_calibration_page_count(calibration);
 
         for (uint32_t index = 0u; index < count; ++index)
             voice.fx_calibration_values[slot][index] =
-                foundation_library_clamp_calibration_parameter(
-                    &effect->calibration->parameters[index],
-                    effect->calibration->parameters[index].initial);
+                fm_calibration_clamp(calibration, (uint8_t)(index + 1u),
+                                     calibration->parameters[index].initial);
     }
     fm_main_output_init(&voice.main_output);
+    fm_calibration_init(&voice.fx_calibration);
     reset_parameters();
     configure_lfos();
     voice.midi_channel = NRDLR_MIDI_CHANNEL_MIN;
@@ -2198,59 +2236,39 @@ static void draw_main_output_page(void)
     fm_standard_render_main_output(&nrdlr_render_ops, &model);
 }
 
-static void nrdlr_calibration_label(const char *name, char *out)
-{
-    static const char suffix[] = " TRIMPOT";
-    uint32_t length = 0u;
-
-    if (name) {
-        while (*name && length < 23u)
-            out[length++] = *name++;
-    }
-    for (uint32_t index = 0u;
-         suffix[index] && length < 31u; ++index)
-        out[length++] = suffix[index];
-    out[length] = 0;
-}
-
 static void draw_fx_calibration_page(void)
 {
     const FoundationLibraryEffect *effect =
         nrdlr_library_effects[voice.fx.selected];
-    uint32_t index = voice.fx_calibration_page - 1u;
-    const FoundationLibraryCalibrationParameter *parameter =
-        &effect->calibration->parameters[index];
+    const FmCalibrationDescriptor *calibration =
+        nrdlr_calibration_for_selected(voice.fx.selected);
+    const FmCalibrationParameter *parameter = fm_calibration_parameter(
+        calibration, voice.fx_calibration.page);
     char page[8], pages[8], value[16], label[32];
+    FmCalibrationRenderModel model;
 
-    int_text((int32_t)voice.fx_calibration_page, page);
-    int_text((int32_t)nrdlr_fx_calibration_count(voice.fx.selected), pages);
-    int_text(voice.fx_calibration_values[voice.fx.selected][index], value);
-    nrdlr_calibration_label(parameter->name, label);
-    fm_render_begin(&nrdlr_render_ops);
-    fm_render_text(&nrdlr_render_ops, 8, 10, "FX CAL", FM_RENDER_TITLE);
-    fm_render_text(&nrdlr_render_ops, 132, 10, page,
-                   FM_RENDER_SMALL_VALUE);
-    fm_render_text(&nrdlr_render_ops, 144, 10, "/", FM_RENDER_LABEL);
-    fm_render_text(&nrdlr_render_ops, 152, 10, pages,
-                   FM_RENDER_SMALL_VALUE);
-    fm_render_text(&nrdlr_render_ops, 176, 10, "HOME EXIT",
-                   FM_RENDER_LABEL);
-    fm_render_text(&nrdlr_render_ops, 8, 42, effect->name,
-                   FM_RENDER_HEADING);
-    fm_render_text(&nrdlr_render_ops, 8, 104, label, FM_RENDER_LABEL);
-    fm_render_text(&nrdlr_render_ops, 8, 128, value, FM_RENDER_VALUE);
-    fm_render_text(&nrdlr_render_ops, 72, 128, parameter->unit,
-                   FM_RENDER_UNIT);
-    fm_render_text(&nrdlr_render_ops, 8, 202, "SEL: NEXT CALIBRATE",
-                   FM_RENDER_LABEL);
-    fm_render_text(&nrdlr_render_ops, 8, 222, "FX: NORMAL FX PAGE",
-                   FM_RENDER_LABEL);
-    fm_render_end(&nrdlr_render_ops);
+    if (!parameter) {
+        fm_calibration_exit(&voice.fx_calibration);
+        return;
+    }
+    int_text((int32_t)voice.fx_calibration.page, page);
+    int_text((int32_t)fm_calibration_page_count(calibration), pages);
+    int_text(voice.fx_calibration_values[voice.fx.selected]
+             [voice.fx_calibration.page - 1u], value);
+    fm_calibration_label(parameter->name, label, sizeof label);
+    model.active = 1u;
+    model.effect_name = effect ? effect->name : "FX";
+    model.page_number = page;
+    model.page_count = pages;
+    model.parameter_name = label;
+    model.value = value;
+    model.unit = parameter->unit;
+    fm_standard_render_calibration(&nrdlr_render_ops, &model);
 }
 
 static void draw_fx_page(void)
 {
-    if (voice.fx_calibration_page) {
+    if (fm_calibration_active(&voice.fx_calibration)) {
         draw_fx_calibration_page();
         return;
     }
@@ -2495,7 +2513,7 @@ static void draw_ui(void)
     signature = fm_display_signature_mix(signature, voice.fx.active);
     signature = fm_display_signature_mix(signature, voice.fx.selected);
     signature = fm_display_signature_mix(signature,
-                                         voice.fx_calibration_page);
+                                         voice.fx_calibration.page);
     signature = fm_display_signature_mix(signature,
                                          fm_fx_shell_enabled(&voice.fx));
     for (uint32_t parameter = 0; parameter < FM_FX_PARAMETER_COUNT;
@@ -2746,7 +2764,7 @@ int app_expect(const char *what, int *got)
         *got = (voice.leds.bright_buttons & (1u << B_HOME)) != 0u;
     else if (same_text(what, "fx_page")) *got = voice.fx.active;
     else if (same_text(what, "fx_cal_page"))
-        *got = voice.fx_calibration_page;
+        *got = voice.fx_calibration.page;
     else if (same_text(what, "fx_selected"))
         *got = voice.fx.active ? (int)voice.fx.selected : -1;
     else if (same_text(what, "fx_enabled"))

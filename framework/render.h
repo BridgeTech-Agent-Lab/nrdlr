@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 
+#include "calibration.h"
 #include "credits.h"
 #include "fx.h"
 #include "page.h"
@@ -76,6 +77,16 @@ typedef struct {
     const char *page_number;
     const char *page_count;
 } FmFxRenderModel;
+
+typedef struct {
+    uint8_t active;
+    const char *effect_name;
+    const char *page_number;
+    const char *page_count;
+    const char *parameter_name;
+    const char *value;
+    const char *unit;
+} FmCalibrationRenderModel;
 
 typedef struct {
     const char *destination;
@@ -320,6 +331,30 @@ static inline void fm_standard_render_fx(
         }
     }
     fm_render_text(ops, 8, 222, "K1-K4 EDIT AVAILABLE", FM_RENDER_LABEL);
+    fm_render_end(ops);
+}
+
+static inline void fm_standard_render_calibration(
+    const FmStandardRenderOps *ops,
+    const FmCalibrationRenderModel *model)
+{
+    if (!ops || !model || !model->active || !model->parameter_name)
+        return;
+    fm_render_begin(ops);
+    fm_standard_render_page_indicator(ops, model->page_number,
+                                      model->page_count);
+    fm_render_text(ops, 8, 10, "FX CAL", FM_RENDER_TITLE);
+    fm_render_text(ops, 184, 10, "HOME EXIT", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 42,
+                   model->effect_name ? model->effect_name : "FX",
+                   FM_RENDER_HEADING);
+    fm_render_text(ops, 8, 96, model->parameter_name, FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 116, model->value ? model->value : "",
+                   FM_RENDER_VALUE);
+    fm_render_text(ops, 72, 116, model->unit ? model->unit : "",
+                   FM_RENDER_UNIT);
+    fm_render_text(ops, 8, 222, "SEL: NEXT CALIBRATE", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 232, "FX: NORMAL FX PAGE", FM_RENDER_DIM);
     fm_render_end(ops);
 }
 

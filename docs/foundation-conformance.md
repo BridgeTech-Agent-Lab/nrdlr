@@ -7,7 +7,7 @@ correction or capability.
 ## Foundation snapshot
 
 - Source: `https://github.com/BridgeTech-Agent-Lab/foundation`
-- Commit: `60f8551bb20d0bc7de107b0c9890a0a0b3f54b32`
+- Commit: `f26c70972c23e23af5012a48b2524f11910edb70`
 - Adopted correction: phase, invert, reset, and lock/sync controls are now
   available through the shared LFO contract.
 - Adopted service: the shared `FmMainOutput` trim provides a conservative
@@ -17,8 +17,9 @@ correction or capability.
 
 ## Adopted Foundation services
 
-NRDLR uses the shared control, credits, display, encoder, FX, gesture, LED,
-MIDI, page, persistence, renderer, and phase/mode-extended LFO services. The
+NRDLR uses the shared calibration, control, credits, display, encoder, FX,
+gesture, LED, MIDI, page, persistence, renderer, and phase/mode-extended LFO
+services. The
 product workflow runs the corresponding framework tests and host smoke tests.
 Each NRDLR LFO page now follows the Foundation control order: K1/K2/K3/K4
 edit rate, depth, waveform, and delay; PRESETS edits phase; and ALGORITHM
@@ -39,7 +40,8 @@ registered effect algorithms, parameter definitions, lifecycle state, and
 no-cross-mix lane contracts are Library-owned. Legacy MIX slots remain stored
 for compatibility but are internal calibration controls: the player FX page
 does not render or edit them. The `FX CAL` page exposes the selected effect's
-calibration metadata with the approved SEL/FX/HOME navigation contract, and the
+calibration metadata through Foundation's shared state, bounds, label, and
+renderer helpers with the approved SEL/FX/HOME navigation contract, and the
 DSP boundary applies the stored calibration value, initialized full wet.
 
 ## Intentionally omitted Foundation services
