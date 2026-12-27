@@ -334,6 +334,22 @@ static inline void fm_standard_render_fx(
     fm_render_end(ops);
 }
 
+static inline int fm_standard_render_has_multiple_pages(
+    const char *page_count)
+{
+    uint32_t count = 0u;
+
+    if (!page_count)
+        return 0;
+    while (*page_count >= '0' && *page_count <= '9') {
+        count = count * 10u + (uint32_t)(*page_count - '0');
+        if (count > 1u)
+            return 1;
+        ++page_count;
+    }
+    return 0;
+}
+
 static inline void fm_standard_render_calibration(
     const FmStandardRenderOps *ops,
     const FmCalibrationRenderModel *model)
@@ -353,8 +369,9 @@ static inline void fm_standard_render_calibration(
                    FM_RENDER_VALUE);
     fm_render_text(ops, 72, 116, model->unit ? model->unit : "",
                    FM_RENDER_UNIT);
-    fm_render_text(ops, 8, 222, "SEL: NEXT CALIBRATE", FM_RENDER_LABEL);
-    fm_render_text(ops, 8, 232, "FX: NORMAL FX PAGE", FM_RENDER_DIM);
+    if (fm_standard_render_has_multiple_pages(model->page_count))
+        fm_render_text(ops, 8, 212, "SEL: NEXT CALIBRATE", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 222, "FX: NORMAL FX PAGE", FM_RENDER_DIM);
     fm_render_end(ops);
 }
 
