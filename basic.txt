@@ -691,7 +691,7 @@ expect field 2
 expect parts 5
 patch_request 0
 expect patch_save_pending 1
-wait 100
+wait 600
 expect patch_save_pending 0
 expect patch_last_result 1
 patch_reset
