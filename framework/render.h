@@ -93,6 +93,14 @@ typedef struct {
 } FmLfoRenderModel;
 
 typedef struct {
+    const char *width;
+    const char *mode;
+    uint8_t width_bar;
+    const char *page_number;
+    const char *page_count;
+} FmStereoRenderModel;
+
+typedef struct {
     const FmFxDescriptor *effect;
     uint8_t selected;
     const char *selected_label;
@@ -367,6 +375,30 @@ static inline void fm_standard_render_lfo(
                    model->active && model->active[0] == 'A'
                        ? FM_RENDER_VALUE : FM_RENDER_DIM);
     fm_render_text(ops, 146, 222, "SELECT ON/OFF", FM_RENDER_LABEL);
+    fm_render_end(ops);
+}
+
+static inline void fm_standard_render_stereo(
+    const FmStandardRenderOps *ops, const FmStereoRenderModel *model)
+{
+    if (!ops || !model)
+        return;
+    fm_render_begin(ops);
+    fm_standard_render_page_indicator(ops, model->page_number,
+                                      model->page_count);
+    fm_render_text(ops, 8, 10, "STEREO WIDTH", FM_RENDER_TITLE);
+    fm_render_text(ops, 176, 10, "HOME EXIT", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 52, "WIDTH", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 70,
+                   model->width ? model->width : "", FM_RENDER_VALUE);
+    fm_render_text(ops, 64, 70,
+                   model->mode ? model->mode : "", FM_RENDER_VALUE);
+    fm_render_rect(ops, 8, 104, 184, 4, FM_RENDER_BAR_BACKGROUND);
+    fm_render_rect(ops, 8, 104, model->width_bar, 4,
+                   FM_RENDER_BAR_VALUE);
+    fm_render_text(ops, 8, 142, "SELECT WIDTH", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 174, "0 DUAL MONO", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 194, "127 HARD L/R", FM_RENDER_LABEL);
     fm_render_end(ops);
 }
 

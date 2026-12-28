@@ -91,6 +91,9 @@ int main(void)
         "LFO 1 / PITCH", "120", "64", "SINE", "0", "-----", "250",
         "ACTIVE", "1", "2"
     };
+    FmStereoRenderModel stereo = {
+        "64", "MODERATE", 92u, "1", "3"
+    };
     FmCalibrationRenderModel calibration = {
         1u, "TEST FX", "1", "2", "MIX TRIMPOT", "127", "dry/wet"
     };
@@ -113,10 +116,11 @@ int main(void)
     fm_standard_render_midi(&ops, &midi);
     fm_standard_render_main_output(&ops, &output);
     fm_standard_render_lfo(&ops, &lfo);
+    fm_standard_render_stereo(&ops, &stereo);
     fm_standard_render_fx(&ops, &fx);
     fm_standard_render_calibration(&ops, &calibration);
     fm_standard_render_dev(&ops, &dev);
-    CHECK(log.begins == 7u && log.ends == 7u);
+    CHECK(log.begins == 8u && log.ends == 8u);
     CHECK(log.saw_cal_title && log.saw_cal_help && log.saw_cal_exit);
     CHECK(log.saw_dev_title && log.saw_dev_help && log.saw_dev_exit
           && log.saw_dev_note);
@@ -144,7 +148,7 @@ int main(void)
     fm_standard_render_save(&ops, &family);
     fm_standard_render_rec(&ops, &family);
     fm_standard_render_seq(&ops, &family);
-    CHECK(log.begins == 15u && log.ends == 15u);
+    CHECK(log.begins == 16u && log.ends == 16u);
     CHECK(log.texts > 20u && log.rects >= 2u);
     return 0;
 }

@@ -7,7 +7,7 @@ correction or capability.
 ## Foundation snapshot
 
 - Source: `https://github.com/BridgeTech-Agent-Lab/foundation`
-- Commit: `a66b3cd4678895f74f292fb37d86d4848d017d26`
+- Commit: `d5e1e297d5f4f0d408db932b1a402c798c3b687b`
 - Adopted correction: phase, invert, reset, and lock/sync controls are now
   available through the shared LFO contract.
 - Adopted service: the shared `FmMainOutput` trim provides a conservative
