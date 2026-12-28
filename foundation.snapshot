@@ -1,5 +1,5 @@
 # Foundation snapshot for NRDLR; update deliberately with the conformance record.
 schema=1
 source=https://github.com/BridgeTech-Agent-Lab/foundation
-commit=f26c70972c23e23af5012a48b2524f11910edb70
+commit=a66b3cd4678895f74f292fb37d86d4848d017d26
 framework=calibration.h,cc.h,control.h,credits.h,display.h,encoder.h,fx.h,gesture.h,instrument.h,led.h,lfo.h,lfo_control.h,midi.h,output.h,page.h,persistence.h,render.h

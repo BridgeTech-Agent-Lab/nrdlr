@@ -678,3 +678,30 @@ expect randomized_lfo_count <9
 expect rec_led 1
 wait 300
 expect rec_led 0
+
+# The persistence pilot is host-only plumbing for now. It exercises the
+# product-owned payload and Foundation's deferred backend without changing
+# SAVE's existing HOLD behavior or adding a user-facing patch UI yet.
+patch_reset
+turn SELECT 2
+turn PRESET 5
+turn K1 9
+tap OCT+
+expect field 2
+expect parts 5
+patch_request 0
+expect patch_save_pending 1
+wait 100
+expect patch_save_pending 0
+expect patch_last_result 1
+patch_reset
+expect field 0
+expect parts 4
+patch_load 0
+expect patch_last_result 1
+expect field 2
+expect parts 5
+patch_clear 0
+expect patch_last_result 2
+patch_load 0
+expect patch_last_result 0

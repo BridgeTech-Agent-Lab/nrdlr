@@ -19,6 +19,7 @@
 #include "framework/midi.h"
 #include "framework/output.h"
 #include "framework/page.h"
+#include "framework/persistence.h"
 #include "framework/render.h"
 #include "identity.h"
 #include "version.h"
@@ -43,6 +44,20 @@ enum {
     NRDLR_LFO_VARIATION = 6u,
     NRDLR_LFO_FX_RATE = 7u,
     NRDLR_LFO_COUNT = 8u,
+};
+enum {
+    NRDLR_PATCH_SLOT_COUNT = 8u,
+    NRDLR_PATCH_VERSION = 1u,
+    NRDLR_PATCH_SAVE_DELAY_FRAMES = 30u,
+    NRDLR_PATCH_MAGIC = 0x4E524450u, /* "NRDP" */
+    NRDLR_PATCH_EFFECT_COUNT = 3u,
+    NRDLR_PATCH_LFO_BYTES = 10u,
+    NRDLR_PATCH_EFFECT_BYTES = 1u + (FM_FX_PARAMETER_COUNT * 2u),
+    NRDLR_PATCH_PAYLOAD_BYTES = (NRDLR_CONTROL_COUNT * 2u) + 1u + 1u
+        + 2u + (NRDLR_LFO_COUNT * NRDLR_PATCH_LFO_BYTES)
+        + (NRDLR_PATCH_EFFECT_COUNT * NRDLR_PATCH_EFFECT_BYTES),
+    NRDLR_PATCH_RECORD_BYTES = FM_PERSISTENCE_STORE_HEADER_BYTES
+        + NRDLR_PATCH_PAYLOAD_BYTES,
 };
 enum { NRDLR_MIDI_CHANNEL_MIN = 1u, NRDLR_MIDI_CHANNEL_MAX = 16u };
 
@@ -116,6 +131,12 @@ typedef struct {
     int32_t fx_calibration_values[3u]
         [FOUNDATION_LIBRARY_MAX_CALIBRATION_PARAMETERS];
     FmMainOutput main_output;
+    FmPersistenceStore persistence;
+    uint8_t patch_record_buffer[NRDLR_PATCH_RECORD_BYTES];
+    uint8_t patch_payload[NRDLR_PATCH_PAYLOAD_BYTES];
+    uint8_t patch_save_slot;
+    uint8_t patch_save_pending;
+    int patch_last_result;
     FoundationLibraryBitCrusher bitcrusher;
     FoundationLibraryKillerBeeFilter killer_bee_filter;
     FoundationLibraryTremolo tremolo;
@@ -1100,6 +1121,234 @@ static void reset_library_effects(void)
     foundation_library_tremolo_reset(&voice.tremolo);
 }
 
+/* NRDLR's patch payload is deliberately explicit: it does not persist the
+ * layout of NrdlrVoice or any Foundation framework struct. The generic
+ * Foundation store owns the outer record header, version, CRC, slot bounds,
+ * and migration staging; this product owns these sound-state bytes. */
+static void nrdlr_patch_write_i16(uint8_t *bytes, int32_t value)
+{
+    if (value < -32768)
+        value = -32768;
+    if (value > 32767)
+        value = 32767;
+    fm_persistence_store_write_u16(bytes, (uint16_t)(int16_t)value);
+}
+
+static int32_t nrdlr_patch_read_i16(const uint8_t *bytes)
+{
+    uint16_t raw = fm_persistence_store_read_u16(bytes);
+    return raw <= 32767u ? (int32_t)raw : (int32_t)raw - 65536;
+}
+
+static uint16_t nrdlr_patch_encode(uint8_t *payload)
+{
+    uint16_t offset = 0u;
+
+    for (uint32_t role = 0u; role < NRDLR_CONTROL_COUNT; ++role) {
+        nrdlr_patch_write_i16(payload + offset, voice.encoder_values[role]);
+        offset += 2u;
+    }
+    payload[offset++] = voice.parts;
+    payload[offset++] = voice.stereo_width;
+    nrdlr_patch_write_i16(payload + offset, voice.main_output.db);
+    offset += 2u;
+
+    for (uint32_t index = 0u; index < NRDLR_LFO_COUNT; ++index) {
+        const FmLfoControl *control = &voice.lfo_controls[index];
+
+        payload[offset++] = control->rate;
+        payload[offset++] = control->depth;
+        payload[offset++] = control->offset;
+        payload[offset++] = control->phase;
+        payload[offset++] = control->mode;
+        payload[offset++] = control->delay;
+        payload[offset++] = control->waveform;
+        payload[offset++] = control->unipolar;
+        payload[offset++] = control->enabled;
+        payload[offset++] = control->retrigger_on_note;
+    }
+
+    for (uint32_t slot = 0u; slot < NRDLR_PATCH_EFFECT_COUNT; ++slot) {
+        const FmFxInstance *instance = &voice.fx.effects[slot];
+
+        payload[offset++] = instance->enabled;
+        for (uint32_t parameter = 0u;
+             parameter < FM_FX_PARAMETER_COUNT; ++parameter) {
+            nrdlr_patch_write_i16(
+                payload + offset, instance->values[parameter]);
+            offset += 2u;
+        }
+    }
+    return offset;
+}
+
+static int nrdlr_patch_decode(const uint8_t *payload, uint16_t payload_bytes)
+{
+    uint16_t offset = 0u;
+    uint8_t enabled_lfos = 0u;
+
+    if (!payload || payload_bytes != NRDLR_PATCH_PAYLOAD_BYTES)
+        return 0;
+    for (uint32_t role = 0u; role < NRDLR_CONTROL_COUNT; ++role) {
+        voice.encoder_values[role] = fm_control_clamp(
+            &nrdlr_controls[role], nrdlr_patch_read_i16(payload + offset));
+        offset += 2u;
+    }
+    voice.parts = payload[offset];
+    ++offset;
+    if (voice.parts < 1u)
+        voice.parts = 1u;
+    if (voice.parts > NRDLR_PART_LIMIT)
+        voice.parts = NRDLR_PART_LIMIT;
+    voice.stereo_width = (uint8_t)fm_control_clamp(
+        &nrdlr_stereo_width_control,
+        payload[offset++]);
+    fm_main_output_set_db(&voice.main_output,
+                          nrdlr_patch_read_i16(payload + offset));
+    offset += 2u;
+
+    for (uint32_t index = 0u; index < NRDLR_LFO_COUNT; ++index) {
+        FmLfoControl *control = &voice.lfo_controls[index];
+        FmLfo *lfo = fm_lfo_bank_slot(&voice.lfos, index);
+
+        control->rate = fm_lfo_control_clamp(payload[offset++]);
+        control->depth = fm_lfo_control_clamp(payload[offset++]);
+        control->offset = fm_lfo_control_clamp(payload[offset++]);
+        control->phase = fm_lfo_control_clamp(payload[offset++]);
+        control->mode = payload[offset++] & 7u;
+        control->delay = fm_lfo_control_clamp(payload[offset++]);
+        control->waveform = payload[offset++];
+        if (control->waveform > FM_LFO_SQUARE)
+            control->waveform = FM_LFO_SINE;
+        control->unipolar = payload[offset++] ? 1u : 0u;
+        control->enabled = payload[offset++] ? 1u : 0u;
+        control->retrigger_on_note = payload[offset++] ? 1u : 0u;
+        if (control->enabled)
+            ++enabled_lfos;
+        fm_lfo_control_apply(control, lfo);
+    }
+    voice.randomized_lfo_count = enabled_lfos;
+    fm_lfo_bank_reset(&voice.lfos);
+
+    for (uint32_t slot = 0u; slot < NRDLR_PATCH_EFFECT_COUNT; ++slot) {
+        FmFxInstance *instance = &voice.fx.effects[slot];
+        const FmFxDescriptor *descriptor = instance->descriptor;
+
+        instance->enabled = payload[offset++] ? 1u : 0u;
+        for (uint32_t parameter = 0u;
+             parameter < FM_FX_PARAMETER_COUNT; ++parameter) {
+            int32_t value = nrdlr_patch_read_i16(payload + offset);
+
+            offset += 2u;
+            instance->values[parameter] = descriptor
+                && parameter < descriptor->parameter_count
+                ? fm_control_clamp(&descriptor->parameters[parameter], value)
+                : 0;
+        }
+    }
+    apply_control_values();
+    voice.smooth_root = voice.root;
+    voice.smooth_shape = voice.shape;
+    voice.smooth_motion = voice.motion;
+    voice.smooth_spread = voice.spread;
+    reset_library_effects();
+    return 1;
+}
+
+static int nrdlr_patch_store_read(void *context, uint32_t object,
+                                  void *destination, uint16_t capacity)
+{
+    (void)context;
+    return plat_store_load(object, destination, capacity);
+}
+
+static int nrdlr_patch_store_write(void *context, uint32_t object,
+                                   const void *source, uint16_t bytes)
+{
+    (void)context;
+    return plat_store_save(object, source, bytes);
+}
+
+static int nrdlr_patch_store_clear(void *context, uint32_t object)
+{
+    (void)context;
+    return plat_store_save(object, 0, 0u);
+}
+
+static int nrdlr_patch_store_init(void)
+{
+    const FmPersistenceStoreConfig config = {
+        .object_base = OBJ_PATCH_0,
+        .slot_count = NRDLR_PATCH_SLOT_COUNT,
+        .max_payload_bytes = NRDLR_PATCH_PAYLOAD_BYTES,
+        .io = {
+            nrdlr_patch_store_read,
+            nrdlr_patch_store_write,
+            nrdlr_patch_store_clear,
+            0
+        },
+        .schema = {
+            .magic = NRDLR_PATCH_MAGIC,
+            .current_version = NRDLR_PATCH_VERSION,
+            .minimum_version = NRDLR_PATCH_VERSION,
+            .current_payload_bytes = NRDLR_PATCH_PAYLOAD_BYTES,
+            .migrate = 0,
+            .context = 0
+        },
+        .record_buffer = voice.patch_record_buffer,
+        .record_capacity = sizeof voice.patch_record_buffer,
+        .migration_buffer = 0,
+        .migration_capacity = 0u
+    };
+
+    return fm_persistence_store_init(&voice.persistence, &config);
+}
+
+static FmPersistenceStoreResult nrdlr_patch_save_slot(uint16_t slot)
+{
+    uint16_t payload_bytes = nrdlr_patch_encode(voice.patch_payload);
+
+    if (payload_bytes != NRDLR_PATCH_PAYLOAD_BYTES)
+        return FM_PERSISTENCE_STORE_FAILED;
+    return fm_persistence_store_save(
+        &voice.persistence, slot, voice.patch_payload, payload_bytes);
+}
+
+static FmPersistenceLoadResult nrdlr_patch_load_slot(uint16_t slot)
+{
+    uint16_t payload_bytes = 0u;
+    FmPersistenceLoadResult result = fm_persistence_store_load(
+        &voice.persistence, slot, voice.patch_payload,
+        sizeof voice.patch_payload, &payload_bytes);
+
+    if (result == FM_PERSISTENCE_CURRENT || result == FM_PERSISTENCE_MIGRATED)
+        if (!nrdlr_patch_decode(voice.patch_payload, payload_bytes))
+            result = FM_PERSISTENCE_REJECTED;
+    return result;
+}
+
+static void nrdlr_patch_request_save(uint16_t slot)
+{
+    if (slot >= NRDLR_PATCH_SLOT_COUNT)
+        return;
+    voice.patch_save_slot = (uint8_t)slot;
+    voice.patch_save_pending = 1u;
+    fm_persistence_store_request(
+        &voice.persistence, NRDLR_PATCH_SAVE_DELAY_FRAMES);
+}
+
+static void nrdlr_patch_drain_save(void)
+{
+    FmPersistenceStoreResult result;
+
+    if (!voice.patch_save_pending
+        || !fm_persistence_store_tick(&voice.persistence))
+        return;
+    result = nrdlr_patch_save_slot(voice.patch_save_slot);
+    voice.patch_last_result = result;
+    voice.patch_save_pending = 0u;
+}
+
 static int32_t slew_parameter(int32_t current, int32_t target)
 {
     int32_t difference = target - current;
@@ -1649,6 +1898,9 @@ void app_init(void)
     for (uint32_t index = 0; index < sizeof nrdlr_fx_descriptors /
                                   sizeof nrdlr_fx_descriptors[0]; ++index)
         fm_fx_shell_register(&voice.fx, &nrdlr_fx_descriptors[index]);
+    voice.patch_last_result = FM_PERSISTENCE_REJECTED;
+    if (nrdlr_patch_store_init())
+        voice.patch_last_result = nrdlr_patch_load_slot(0u);
 }
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
@@ -2638,6 +2890,7 @@ void app_frame(void)
     drain_touch();
     drain_buttons();
     drain_encoders();
+    nrdlr_patch_drain_save();
     update_lights();
     draw_ui();
 }
@@ -2653,6 +2906,56 @@ static int same_text(const char *a, const char *b)
     }
     return *a == *b;
 }
+
+#ifdef PLAT_HOST
+static int nrdlr_patch_host_slot(const char *text, uint16_t *slot)
+{
+    if (!text || text[0] < '0' || text[0] > '7' || text[1] != 0)
+        return 0;
+    *slot = (uint16_t)(text[0] - '0');
+    return 1;
+}
+
+int app_host_cmd(const char *cmd, const char *a, const char *b,
+                 const char *c, const char *d)
+{
+    uint16_t slot;
+
+    (void)b;
+    (void)c;
+    (void)d;
+    if (same_text(cmd, "patch_request")) {
+        if (!nrdlr_patch_host_slot(a, &slot))
+            return 0;
+        nrdlr_patch_request_save(slot);
+        return 1;
+    }
+    if (same_text(cmd, "patch_save")) {
+        if (!nrdlr_patch_host_slot(a, &slot))
+            return 0;
+        voice.patch_last_result = nrdlr_patch_save_slot(slot);
+        return 1;
+    }
+    if (same_text(cmd, "patch_load")) {
+        if (!nrdlr_patch_host_slot(a, &slot))
+            return 0;
+        voice.patch_last_result = nrdlr_patch_load_slot(slot);
+        return 1;
+    }
+    if (same_text(cmd, "patch_clear")) {
+        if (!nrdlr_patch_host_slot(a, &slot))
+            return 0;
+        voice.patch_last_result = fm_persistence_store_clear(
+            &voice.persistence, slot);
+        return 1;
+    }
+    if (same_text(cmd, "patch_reset")) {
+        reset_parameters();
+        return 1;
+    }
+    return 0;
+}
+#endif
 
 int app_expect(const char *what, int *got)
 {
@@ -2702,6 +3005,10 @@ int app_expect(const char *what, int *got)
         *got = voice.randomize_count;
     else if (same_text(what, "randomized_lfo_count"))
         *got = voice.randomized_lfo_count;
+    else if (same_text(what, "patch_save_pending"))
+        *got = voice.patch_save_pending;
+    else if (same_text(what, "patch_last_result"))
+        *got = voice.patch_last_result;
     else if (same_text(what, "rec_led"))
         *got = (voice.leds.bright_buttons & (1u << B_REC)) != 0u;
     else if (same_text(what, "lfo_page")) *got = voice.lfo_page;

@@ -7,7 +7,7 @@ correction or capability.
 ## Foundation snapshot
 
 - Source: `https://github.com/BridgeTech-Agent-Lab/foundation`
-- Commit: `f26c70972c23e23af5012a48b2524f11910edb70`
+- Commit: `a66b3cd4678895f74f292fb37d86d4848d017d26`
 - Adopted correction: phase, invert, reset, and lock/sync controls are now
   available through the shared LFO contract.
 - Adopted service: the shared `FmMainOutput` trim provides a conservative
@@ -18,9 +18,12 @@ correction or capability.
 ## Adopted Foundation services
 
 NRDLR uses the shared calibration, control, credits, display, encoder, FX,
-gesture, LED, MIDI, page, persistence, renderer, and phase/mode-extended LFO
-services. The
+gesture, LED, MIDI, page, renderer, and phase/mode-extended LFO services. The
 product workflow runs the corresponding framework tests and host smoke tests.
+The snapshot includes Foundation's versioned persistence schema, generic
+bounded slot backend, CRC validation, migration staging, and deferred write
+helpers. NRDLR now connects those services to its product-owned patch payload;
+the user-facing save/recall controls remain a separate product UI task.
 Each NRDLR LFO page now follows the Foundation control order: K1/K2/K3/K4
 edit rate, depth, waveform, and delay; PRESETS edits phase; and ALGORITHM
 selects the eight invert/reset/sync mode combinations.

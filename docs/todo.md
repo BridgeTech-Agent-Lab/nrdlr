@@ -34,9 +34,14 @@ render timing is not a substitute for target-cycle measurements.
 
 ## Save inspiring random patches
 
-- [ ] Add save/restore slots for randomized patches that are worth keeping.
-  Define the slot count, overwrite behavior, persistence schema/version,
-  and whether mathematical-field controls, active parts, MAIN trim, FX state,
-  LFO state, transport state, and MIDI settings belong to a slot.
-- [ ] Use deferred, versioned persistence and explicit user feedback so a
-  random patch is not silently overwritten or saved on every encoder movement.
+- [x] Pilot eight Foundation-backed patch slots with an explicit versioned
+  payload. The saved state includes the seven main controls, parts, stereo
+  width, all eight LFO controls, effect states and values, and MAIN output;
+  transport, runtime phase, random seed/count, MIDI settings, and effect
+  calibration trims remain excluded.
+- [x] Use Foundation's bounded, CRC-protected persistence helpers and the
+  target storage API with deferred foreground writes; do not add an NRDLR-only
+  raw storage format.
+- [ ] Add user-facing save/recall/clear controls and status feedback later.
+  Preserve SAVE's existing short-press HOLD behavior until that interface is
+  designed and tested.

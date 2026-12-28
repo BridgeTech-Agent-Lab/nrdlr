@@ -192,4 +192,274 @@ static inline FmPersistenceLoadResult fm_persistence_schema_load(
     return FM_PERSISTENCE_MIGRATED;
 }
 
+/* Generic bounded persistence slots. The callbacks are deliberately small
+ * adapters around the platform's object store (plat_store_load/save on the
+ * FM-1). Foundation owns slot bounds, record framing, CRC validation, and
+ * migration staging; products own the object-number range and payload bytes.
+ * The service performs no allocation and is never intended for app_render(). */
+#define FM_PERSISTENCE_STORE_MAX_SLOTS 32u
+#define FM_PERSISTENCE_STORE_HEADER_BYTES 12u
+
+typedef struct {
+    uint32_t magic;          /* product/record type identifier */
+    uint16_t version;
+    uint16_t payload_bytes;
+    uint32_t checksum;       /* CRC-32 of payload bytes */
+} FmPersistenceStoreHeader;
+
+typedef int (*FmPersistenceStoreRead)(void *context, uint32_t object,
+                                      void *destination, uint16_t capacity);
+typedef int (*FmPersistenceStoreWrite)(void *context, uint32_t object,
+                                       const void *source, uint16_t bytes);
+typedef int (*FmPersistenceStoreClear)(void *context, uint32_t object);
+
+typedef struct {
+    FmPersistenceStoreRead read;
+    FmPersistenceStoreWrite write;
+    FmPersistenceStoreClear clear;
+    void *context;
+} FmPersistenceStoreIo;
+
+typedef struct {
+    uint32_t magic;
+    uint16_t current_version;
+    uint16_t minimum_version;
+    uint16_t current_payload_bytes;
+    FmPersistenceMigration migrate;
+    void *context;
+} FmPersistenceStoreSchema;
+
+typedef struct {
+    uint32_t object_base;
+    uint16_t slot_count;
+    uint16_t max_payload_bytes;
+    FmPersistenceStoreIo io;
+    FmPersistenceStoreSchema schema;
+    uint8_t *record_buffer;
+    uint16_t record_capacity;
+    uint8_t *migration_buffer;
+    uint16_t migration_capacity;
+} FmPersistenceStoreConfig;
+
+typedef struct {
+    FmPersistenceStoreConfig config;
+    FmPersistenceDeferred deferred;
+} FmPersistenceStore;
+
+typedef enum {
+    FM_PERSISTENCE_STORE_FAILED = 0,
+    FM_PERSISTENCE_STORE_SAVED = 1,
+    FM_PERSISTENCE_STORE_CLEARED = 2
+} FmPersistenceStoreResult;
+
+/* This is the standard CRC-32 used by the platform storage envelope. It is
+ * intentionally bounded and allocation-free so it can be tested independently
+ * of the target storage implementation. */
+static inline uint32_t fm_persistence_store_crc32(const uint8_t *bytes,
+                                                   uint16_t count)
+{
+    uint32_t crc = 0xFFFFFFFFu;
+
+    if (!bytes && count)
+        return 0u;
+    for (uint16_t index = 0u; index < count; ++index) {
+        crc ^= bytes[index];
+        for (uint8_t bit = 0u; bit < 8u; ++bit)
+            crc = (crc >> 1u) ^ (0xEDB88320u & (uint32_t)-(int32_t)(crc & 1u));
+    }
+    return ~crc;
+}
+
+static inline uint16_t fm_persistence_store_read_u16(const uint8_t *bytes)
+{
+    return (uint16_t)bytes[0] | ((uint16_t)bytes[1] << 8u);
+}
+
+static inline uint32_t fm_persistence_store_read_u32(const uint8_t *bytes)
+{
+    return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8u)
+        | ((uint32_t)bytes[2] << 16u) | ((uint32_t)bytes[3] << 24u);
+}
+
+static inline void fm_persistence_store_write_u16(uint8_t *bytes,
+                                                  uint16_t value)
+{
+    bytes[0] = (uint8_t)value;
+    bytes[1] = (uint8_t)(value >> 8u);
+}
+
+static inline void fm_persistence_store_write_u32(uint8_t *bytes,
+                                                  uint32_t value)
+{
+    bytes[0] = (uint8_t)value;
+    bytes[1] = (uint8_t)(value >> 8u);
+    bytes[2] = (uint8_t)(value >> 16u);
+    bytes[3] = (uint8_t)(value >> 24u);
+}
+
+static inline int fm_persistence_store_slot_valid(
+    const FmPersistenceStore *store, uint16_t slot)
+{
+    return store && slot < store->config.slot_count;
+}
+
+static inline uint32_t fm_persistence_store_object(
+    const FmPersistenceStore *store, uint16_t slot)
+{
+    return store->config.object_base + (uint32_t)slot;
+}
+
+/* A product supplies one bounded raw-record buffer and, when migrations are
+ * supported, one bounded migration buffer. The buffers are reused across all
+ * slots, so storage cost does not multiply by slot count. */
+static inline int fm_persistence_store_init(
+    FmPersistenceStore *store, const FmPersistenceStoreConfig *config)
+{
+    uint32_t record_bytes;
+
+    if (!store || !config || !config->io.read || !config->io.write
+        || !config->io.clear || !config->slot_count
+        || config->slot_count > FM_PERSISTENCE_STORE_MAX_SLOTS
+        || !config->schema.magic || !config->schema.current_version
+        || !config->schema.minimum_version
+        || config->schema.minimum_version > config->schema.current_version
+        || !config->max_payload_bytes
+        || config->schema.current_payload_bytes > config->max_payload_bytes
+        || !config->record_buffer)
+        return 0;
+    if (config->object_base > UINT32_MAX
+            - (uint32_t)(config->slot_count - 1u))
+        return 0;
+    record_bytes = FM_PERSISTENCE_STORE_HEADER_BYTES
+        + (uint32_t)config->max_payload_bytes;
+    if (record_bytes > UINT16_MAX || config->record_capacity < record_bytes)
+        return 0;
+    if (config->schema.migrate
+        && (!config->migration_buffer
+            || config->migration_capacity
+                < config->schema.current_payload_bytes))
+        return 0;
+    store->config = *config;
+    fm_persistence_init(&store->deferred);
+    return 1;
+}
+
+static inline FmPersistenceStoreResult fm_persistence_store_save(
+    FmPersistenceStore *store, uint16_t slot, const uint8_t *payload,
+    uint16_t payload_bytes)
+{
+    uint8_t *record;
+    uint32_t record_bytes;
+
+    if (!fm_persistence_store_slot_valid(store, slot)
+        || (payload_bytes && !payload)
+        || payload_bytes > store->config.max_payload_bytes)
+        return FM_PERSISTENCE_STORE_FAILED;
+    record_bytes = FM_PERSISTENCE_STORE_HEADER_BYTES
+        + (uint32_t)payload_bytes;
+    record = store->config.record_buffer;
+    fm_persistence_store_write_u32(record, store->config.schema.magic);
+    fm_persistence_store_write_u16(record + 4u,
+                                    store->config.schema.current_version);
+    fm_persistence_store_write_u16(record + 6u, payload_bytes);
+    fm_persistence_store_write_u32(
+        record + 8u, fm_persistence_store_crc32(payload, payload_bytes));
+    fm_persistence_copy_bytes(store->config.record_buffer
+                                   + FM_PERSISTENCE_STORE_HEADER_BYTES,
+                               payload, payload_bytes);
+    return store->config.io.write(
+               store->config.io.context,
+               fm_persistence_store_object(store, slot),
+               store->config.record_buffer, (uint16_t)record_bytes) == 0
+        ? FM_PERSISTENCE_STORE_SAVED : FM_PERSISTENCE_STORE_FAILED;
+}
+
+static inline FmPersistenceLoadResult fm_persistence_store_load(
+    FmPersistenceStore *store, uint16_t slot, uint8_t *payload,
+    uint16_t payload_capacity, uint16_t *payload_bytes)
+{
+    uint8_t *stored_payload;
+    uint32_t magic, checksum;
+    uint16_t version, stored_payload_bytes;
+    int stored_bytes;
+
+    if (!fm_persistence_store_slot_valid(store, slot) || !payload
+        || !payload_bytes)
+        return FM_PERSISTENCE_REJECTED;
+    stored_bytes = store->config.io.read(
+        store->config.io.context, fm_persistence_store_object(store, slot),
+        store->config.record_buffer, store->config.record_capacity);
+    if (stored_bytes < (int)FM_PERSISTENCE_STORE_HEADER_BYTES)
+        return FM_PERSISTENCE_REJECTED;
+    magic = fm_persistence_store_read_u32(store->config.record_buffer);
+    version = fm_persistence_store_read_u16(
+        store->config.record_buffer + 4u);
+    stored_payload_bytes = fm_persistence_store_read_u16(
+        store->config.record_buffer + 6u);
+    checksum = fm_persistence_store_read_u32(
+        store->config.record_buffer + 8u);
+    stored_payload = store->config.record_buffer
+        + FM_PERSISTENCE_STORE_HEADER_BYTES;
+    if (magic != store->config.schema.magic
+        || stored_payload_bytes > store->config.max_payload_bytes
+        || stored_bytes != (int)(FM_PERSISTENCE_STORE_HEADER_BYTES
+                                 + stored_payload_bytes)
+        || checksum != fm_persistence_store_crc32(
+               stored_payload, stored_payload_bytes))
+        return FM_PERSISTENCE_REJECTED;
+    if (version == store->config.schema.current_version) {
+        if (stored_payload_bytes > payload_capacity)
+            return FM_PERSISTENCE_REJECTED;
+        fm_persistence_copy_bytes(payload, stored_payload,
+                                   stored_payload_bytes);
+        *payload_bytes = stored_payload_bytes;
+        return FM_PERSISTENCE_CURRENT;
+    }
+    if (version < store->config.schema.minimum_version
+        || version > store->config.schema.current_version
+        || !store->config.schema.migrate
+        || store->config.migration_capacity
+            < store->config.schema.current_payload_bytes)
+        return FM_PERSISTENCE_REJECTED;
+    if (store->config.schema.current_payload_bytes > payload_capacity
+        || !store->config.schema.migrate(
+            version, stored_payload, stored_payload_bytes,
+            store->config.migration_buffer,
+            store->config.schema.current_payload_bytes,
+            store->config.schema.context)
+        || store->config.schema.current_payload_bytes > payload_capacity)
+        return FM_PERSISTENCE_REJECTED;
+    fm_persistence_copy_bytes(payload, store->config.migration_buffer,
+                               store->config.schema.current_payload_bytes);
+    *payload_bytes = store->config.schema.current_payload_bytes;
+    return FM_PERSISTENCE_MIGRATED;
+}
+
+static inline FmPersistenceStoreResult fm_persistence_store_clear(
+    FmPersistenceStore *store, uint16_t slot)
+{
+    if (!fm_persistence_store_slot_valid(store, slot)
+        || store->config.io.clear(
+               store->config.io.context,
+               fm_persistence_store_object(store, slot)) != 0)
+        return FM_PERSISTENCE_STORE_FAILED;
+    return FM_PERSISTENCE_STORE_CLEARED;
+}
+
+/* The scheduler remains separate from storage so products can decide what a
+ * persistence boundary means. A request coalesces rapid edits; when tick()
+ * returns 1 the product calls fm_persistence_store_save() once in foreground
+ * context. Audio callbacks must never call either storage operation. */
+static inline void fm_persistence_store_request(
+    FmPersistenceStore *store, uint16_t delay_frames)
+{
+    if (store)
+        fm_persistence_request(&store->deferred, delay_frames);
+}
+
+static inline int fm_persistence_store_tick(FmPersistenceStore *store)
+{
+    return store ? fm_persistence_tick(&store->deferred) : 0;
+}
+
 #endif
