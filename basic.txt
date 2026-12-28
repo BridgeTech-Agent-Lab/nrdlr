@@ -708,7 +708,7 @@ expect patch_last_result 0
 
 patch_reset
 press SAVE
-wait 100
+wait 1600
 expect save_page 1
 expect page_count 1
 release SAVE
