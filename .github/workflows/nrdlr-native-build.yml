@@ -493,7 +493,7 @@ jobs:
           grep -Fq 'fm_lfo_control_set_phase(control, lfo' nrdlr/app.c
           grep -Fq 'model.phase = phase' nrdlr/app.c
           grep -Fq 'model.mode = mode' nrdlr/app.c
-          grep -Fq 'ALGO MODE  PRESET PHASE' nrdlr/framework/render.h
+          grep -Fq 'ALGO I/R/S  PRESET PHASE' nrdlr/framework/render.h
           grep -Fq 'expect lfo_mode 1' nrdlr/tests/basic.txt
           grep -Fq 'expect lfo_phase 10' nrdlr/tests/basic.txt
           grep -Fq '#include "framework/output.h"' nrdlr/app.c
