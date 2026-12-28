@@ -6,6 +6,7 @@
 
 #include "calibration.h"
 #include "credits.h"
+#include "dev.h"
 #include "fx.h"
 #include "page.h"
 
@@ -68,6 +69,30 @@ typedef struct {
 } FmMidiRenderModel;
 
 typedef struct {
+    const char *main_db;
+    const char *default_db;
+    const char *master;
+    const char *range;
+    const char *control;
+    const char *safe_start;
+    const char *page_number;
+    const char *page_count;
+} FmMainOutputRenderModel;
+
+typedef struct {
+    const char *title;
+    const char *rate;
+    const char *depth;
+    const char *waveform;
+    const char *phase;
+    const char *mode;
+    const char *delay;
+    const char *active;
+    const char *page_number;
+    const char *page_count;
+} FmLfoRenderModel;
+
+typedef struct {
     const FmFxDescriptor *effect;
     uint8_t selected;
     const char *selected_label;
@@ -88,39 +113,34 @@ typedef struct {
     const char *unit;
 } FmCalibrationRenderModel;
 
-typedef struct {
-    const char *destination;
-    const char *enabled;
-    const char *rate;
-    const char *depth;
-    const char *waveform;
-    const char *phase;
-    const char *mode;
-    const char *delay;
-    const char *page_number;
-    const char *page_count;
-} FmLfoRenderModel;
+enum { FM_STANDARD_FAMILY_CONTROL_COUNT = 4u };
 
 typedef struct {
-    const char *width;
-    const char *mode;
-    uint8_t width_bar;
+    const char *heading;
+    const char *status;
+    const char *control_names[FM_STANDARD_FAMILY_CONTROL_COUNT];
+    const char *control_values[FM_STANDARD_FAMILY_CONTROL_COUNT];
+    const char *instruction;
+    const char *footer;
     const char *page_number;
     const char *page_count;
-} FmStereoRenderModel;
+} FmStandardFamilyRenderModel;
 
 typedef struct {
-    const char *db;
-    const char *default_db;
+    uint8_t page;
+    uint8_t capabilities;
+    const char *version;
+    const char *build_id;
+    const char *package_id;
+    const char *note;
+    const char *note_name;
+    const char *source;
+    const char *gate;
+    const char *held;
+    const char *octave;
     const char *page_number;
     const char *page_count;
-} FmMainOutputRenderModel;
-
-typedef struct {
-    const char *entry_name;
-    const char *page_number;
-    const char *page_count;
-} FmStubRenderModel;
+} FmDevRenderModel;
 
 static inline void fm_render_text(const FmStandardRenderOps *ops,
                                   int32_t x, int32_t y, const char *text,
@@ -285,6 +305,71 @@ static inline void fm_standard_render_midi(
     fm_render_end(ops);
 }
 
+static inline void fm_standard_render_main_output(
+    const FmStandardRenderOps *ops, const FmMainOutputRenderModel *model)
+{
+    if (!ops || !model)
+        return;
+    fm_render_begin(ops);
+    fm_standard_render_page_indicator(ops, model->page_number,
+                                      model->page_count);
+    fm_render_text(ops, 8, 10, "MAIN OUTPUT", FM_RENDER_TITLE);
+    fm_render_text(ops, 176, 10, "HOME EXIT", FM_RENDER_LABEL);
+
+    fm_render_text(ops, 8, 48, "MAIN dB", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 64, model->main_db, FM_RENDER_VALUE);
+    fm_render_text(ops, 68, 48, "DEFAULT", FM_RENDER_LABEL);
+    fm_render_text(ops, 68, 64, model->default_db, FM_RENDER_VALUE);
+    fm_render_text(ops, 148, 48, "MASTER", FM_RENDER_LABEL);
+    fm_render_text(ops, 148, 64, model->master, FM_RENDER_VALUE);
+
+    fm_render_text(ops, 8, 94, "RANGE", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 110, model->range, FM_RENDER_VALUE);
+    fm_render_text(ops, 92, 94, "CONTROL", FM_RENDER_LABEL);
+    fm_render_text(ops, 92, 110, model->control, FM_RENDER_VALUE);
+    fm_render_text(ops, 164, 94, "SAFE START", FM_RENDER_LABEL);
+    fm_render_text(ops, 164, 110, model->safe_start, FM_RENDER_VALUE);
+
+    fm_render_text(ops, 8, 164, "K1 MAIN OUTPUT TRIM", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 190, "LOWER BEFORE PLAYING", FM_RENDER_DIM);
+    fm_render_end(ops);
+}
+
+static inline void fm_standard_render_lfo(
+    const FmStandardRenderOps *ops, const FmLfoRenderModel *model)
+{
+    if (!ops || !model)
+        return;
+    fm_render_begin(ops);
+    fm_standard_render_page_indicator(ops, model->page_number,
+                                      model->page_count);
+    fm_render_text(ops, 8, 10, model->title, FM_RENDER_TITLE);
+    fm_render_text(ops, 176, 10, "HOME EXIT", FM_RENDER_LABEL);
+
+    fm_render_text(ops, 8, 48, "RATE", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 64, model->rate, FM_RENDER_VALUE);
+    fm_render_text(ops, 68, 48, "DEPTH", FM_RENDER_LABEL);
+    fm_render_text(ops, 68, 64, model->depth, FM_RENDER_VALUE);
+    fm_render_text(ops, 148, 48, "WAVE", FM_RENDER_LABEL);
+    fm_render_text(ops, 148, 64, model->waveform, FM_RENDER_VALUE);
+
+    fm_render_text(ops, 8, 94, "PHASE", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 110, model->phase, FM_RENDER_VALUE);
+    fm_render_text(ops, 68, 94, "MODE", FM_RENDER_LABEL);
+    fm_render_text(ops, 68, 110, model->mode, FM_RENDER_VALUE);
+    fm_render_text(ops, 148, 94, "DELAY", FM_RENDER_LABEL);
+    fm_render_text(ops, 148, 110, model->delay, FM_RENDER_VALUE);
+
+    fm_render_text(ops, 8, 154, "ALGO I/R/S  PRESET PHASE", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 178, "K1 RATE  K2 DEPTH", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 198, "K3 WAVE  K4 DELAY", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 222, model->active,
+                   model->active && model->active[0] == 'A'
+                       ? FM_RENDER_VALUE : FM_RENDER_DIM);
+    fm_render_text(ops, 146, 222, "SELECT ON/OFF", FM_RENDER_LABEL);
+    fm_render_end(ops);
+}
+
 static inline void fm_standard_render_fx(
     const FmStandardRenderOps *ops, const FmFxRenderModel *model)
 {
@@ -306,31 +391,22 @@ static inline void fm_standard_render_fx(
                    FM_RENDER_SMALL_VALUE);
     fm_render_text(ops, 82, 72, "SELECT ON/OFF", FM_RENDER_LABEL);
     fm_render_text(ops, 8, 96, "PRESS FX TO CYCLE", FM_RENDER_LABEL);
-    uint32_t visible_parameter = 0u;
     for (uint32_t parameter = 0; parameter < FM_FX_PARAMETER_COUNT;
          ++parameter) {
-        const FmControlDescriptor *control = model->effect &&
+        int32_t x = 8 + (int32_t)parameter * 60;
+        const char *name = model->effect &&
                 parameter < model->effect->parameter_count
-            ? &model->effect->parameters[parameter] : 0;
-        if (!control || (control->flags & FM_CONTROL_INTERNAL))
-            continue;
-        int32_t x = 8 + (int32_t)visible_parameter * 60;
-        visible_parameter++;
-        const char *name = control &&
-                !(control->flags & FM_CONTROL_INTERNAL)
-            ? control->name : "";
-        const char *value = control &&
-                !(control->flags & FM_CONTROL_INTERNAL)
-            ? model->parameter_values[parameter] : "";
+            ? model->effect->parameters[parameter].name : "--";
         fm_render_text(ops, x, 142, name, FM_RENDER_LABEL);
-        fm_render_text(ops, x, 158, value ? value : "", FM_RENDER_VALUE);
-        if (control && !(control->flags & FM_CONTROL_INTERNAL)) {
-            fm_render_rect(ops, x, 188, 40, 3, FM_RENDER_BAR_BACKGROUND);
-            fm_render_rect(ops, x, 188, model->parameter_bars[parameter], 3,
-                           FM_RENDER_BAR_VALUE);
-        }
+        fm_render_text(ops, x, 158,
+                       model->parameter_values[parameter]
+                           ? model->parameter_values[parameter] : "",
+                       FM_RENDER_VALUE);
+        fm_render_rect(ops, x, 188, 40, 3, FM_RENDER_BAR_BACKGROUND);
+        fm_render_rect(ops, x, 188, model->parameter_bars[parameter], 3,
+                       FM_RENDER_BAR_VALUE);
     }
-    fm_render_text(ops, 8, 222, "K1-K4 EDIT AVAILABLE", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 222, "K1-K4 EDIT PARAMETERS", FM_RENDER_LABEL);
     fm_render_end(ops);
 }
 
@@ -375,111 +451,141 @@ static inline void fm_standard_render_calibration(
     fm_render_end(ops);
 }
 
-static inline void fm_standard_render_lfo(
-    const FmStandardRenderOps *ops, const FmLfoRenderModel *model)
+static inline void fm_standard_render_family(
+    const FmStandardRenderOps *ops, const char *title,
+    const FmStandardFamilyRenderModel *model)
 {
     if (!ops || !model)
         return;
     fm_render_begin(ops);
     fm_standard_render_page_indicator(ops, model->page_number,
                                       model->page_count);
-    fm_render_text(ops, 8, 10, "LFO", FM_RENDER_TITLE);
-    fm_render_text(ops, 52, 10,
-                   model->destination ? model->destination : "",
+    fm_render_text(ops, 8, 10, title ? title : "PAGE", FM_RENDER_TITLE);
+    fm_render_text(ops, 176, 10, "HOME EXIT", FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 48, model->heading ? model->heading : title,
                    FM_RENDER_HEADING);
-    fm_render_text(ops, 176, 10, "HOME EXIT", FM_RENDER_LABEL);
-    fm_render_text(ops, 8, 48, "ACTIVE", FM_RENDER_LABEL);
-    fm_render_text(ops, 58, 48,
-                   model->enabled ? model->enabled : "", FM_RENDER_VALUE);
-    fm_render_text(ops, 104, 48, "SELECT ON/OFF", FM_RENDER_LABEL);
-    fm_render_text(ops, 8, 88, "RATE", FM_RENDER_LABEL);
-    fm_render_text(ops, 8, 104,
-                   model->rate ? model->rate : "", FM_RENDER_VALUE);
-    fm_render_text(ops, 68, 88, "DEPTH", FM_RENDER_LABEL);
-    fm_render_text(ops, 68, 104,
-                   model->depth ? model->depth : "", FM_RENDER_VALUE);
-    fm_render_text(ops, 128, 88, "WAVE", FM_RENDER_LABEL);
-    fm_render_text(ops, 128, 104,
-                   model->waveform ? model->waveform : "", FM_RENDER_VALUE);
-    fm_render_text(ops, 8, 144, "PHASE", FM_RENDER_LABEL);
-    fm_render_text(ops, 8, 160,
-                   model->phase ? model->phase : "", FM_RENDER_VALUE);
-    fm_render_text(ops, 68, 144, "MODE", FM_RENDER_LABEL);
-    fm_render_text(ops, 68, 160,
-                   model->mode ? model->mode : "", FM_RENDER_VALUE);
-    fm_render_text(ops, 128, 144, "DELAY", FM_RENDER_LABEL);
-    fm_render_text(ops, 128, 160,
-                   model->delay ? model->delay : "", FM_RENDER_VALUE);
-    fm_render_text(ops, 8, 204, "ALGO MODE  PRESET PHASE",
-                   FM_RENDER_LABEL);
-    fm_render_text(ops, 8, 220, "K1 RATE  K2 DEPTH  K3 WAVE  K4 DELAY",
-                   FM_RENDER_LABEL);
-    fm_render_end(ops);
-}
-
-static inline void fm_standard_render_stereo(
-    const FmStandardRenderOps *ops, const FmStereoRenderModel *model)
-{
-    if (!ops || !model)
-        return;
-    fm_render_begin(ops);
-    fm_standard_render_page_indicator(ops, model->page_number,
-                                      model->page_count);
-    fm_render_text(ops, 8, 10, "STEREO WIDTH", FM_RENDER_TITLE);
-    fm_render_text(ops, 176, 10, "HOME EXIT", FM_RENDER_LABEL);
-    fm_render_text(ops, 8, 52, "WIDTH", FM_RENDER_LABEL);
-    fm_render_text(ops, 8, 70,
-                   model->width ? model->width : "", FM_RENDER_VALUE);
-    fm_render_text(ops, 64, 70,
-                   model->mode ? model->mode : "", FM_RENDER_VALUE);
-    fm_render_rect(ops, 8, 104, 184, 4, FM_RENDER_BAR_BACKGROUND);
-    fm_render_rect(ops, 8, 104, model->width_bar, 4,
-                   FM_RENDER_BAR_VALUE);
-    fm_render_text(ops, 8, 142, "SELECT WIDTH", FM_RENDER_LABEL);
-    fm_render_text(ops, 8, 174, "0 DUAL MONO", FM_RENDER_LABEL);
-    fm_render_text(ops, 8, 194, "127 HARD L/R", FM_RENDER_LABEL);
-    fm_render_end(ops);
-}
-
-static inline void fm_standard_render_main_output(
-    const FmStandardRenderOps *ops, const FmMainOutputRenderModel *model)
-{
-    if (!ops || !model)
-        return;
-    fm_render_begin(ops);
-    fm_standard_render_page_indicator(ops, model->page_number,
-                                      model->page_count);
-    fm_render_text(ops, 8, 10, "MAIN OUTPUT", FM_RENDER_TITLE);
-    fm_render_text(ops, 176, 10, "HOME EXIT", FM_RENDER_LABEL);
-    fm_render_text(ops, 8, 48, "MAIN dB", FM_RENDER_LABEL);
-    fm_render_text(ops, 8, 64, model->db ? model->db : "", FM_RENDER_VALUE);
-    fm_render_text(ops, 88, 48, "DEFAULT", FM_RENDER_LABEL);
-    fm_render_text(ops, 88, 64,
-                   model->default_db ? model->default_db : "",
+    fm_render_text(ops, 8, 72, model->status ? model->status : "READY",
                    FM_RENDER_VALUE);
-    fm_render_text(ops, 8, 104, "K1 MAIN dB", FM_RENDER_LABEL);
-    fm_render_text(ops, 8, 134, "ATTENUATION ONLY", FM_RENDER_LABEL);
-    fm_render_text(ops, 8, 222, "K1 MAIN dB  HOME EXIT", FM_RENDER_DIM);
+    for (uint32_t control = 0u;
+         control < FM_STANDARD_FAMILY_CONTROL_COUNT; ++control) {
+        int32_t x = 8 + (int32_t)control * 60;
+        fm_render_text(ops, x, 104,
+                       model->control_names[control]
+                           ? model->control_names[control] : "--",
+                       FM_RENDER_LABEL);
+        fm_render_text(ops, x, 122,
+                       model->control_values[control]
+                           ? model->control_values[control] : "--",
+                       FM_RENDER_VALUE);
+    }
+    fm_render_text(ops, 8, 164,
+                   model->instruction ? model->instruction :
+                       "PRODUCT CONTROLS SUPPLIED",
+                   FM_RENDER_LABEL);
+    fm_render_text(ops, 8, 190, "OCT / ARP REMAIN ACTIVE", FM_RENDER_DIM);
+    fm_render_text(ops, 8, 222, model->footer ? model->footer :
+                   "ENTRY: NEXT PAGE", FM_RENDER_LABEL);
     fm_render_end(ops);
 }
 
-static inline void fm_standard_render_stub(
-    const FmStandardRenderOps *ops, const FmStubRenderModel *model)
+static inline void fm_standard_render_edit(
+    const FmStandardRenderOps *ops,
+    const FmStandardFamilyRenderModel *model)
+{
+    fm_standard_render_family(ops, "EDIT", model);
+}
+
+static inline void fm_standard_render_env(
+    const FmStandardRenderOps *ops,
+    const FmStandardFamilyRenderModel *model)
+{
+    fm_standard_render_family(ops, "ENV", model);
+}
+
+static inline void fm_standard_render_save(
+    const FmStandardRenderOps *ops,
+    const FmStandardFamilyRenderModel *model)
+{
+    fm_standard_render_family(ops, "SAVE", model);
+}
+
+static inline void fm_standard_render_rec(
+    const FmStandardRenderOps *ops,
+    const FmStandardFamilyRenderModel *model)
+{
+    fm_standard_render_family(ops, "REC", model);
+}
+
+static inline void fm_standard_render_seq(
+    const FmStandardRenderOps *ops,
+    const FmStandardFamilyRenderModel *model)
+{
+    fm_standard_render_family(ops, "SEQ", model);
+}
+
+static inline void fm_standard_render_dev(
+    const FmStandardRenderOps *ops, const FmDevRenderModel *model)
 {
     if (!ops || !model)
         return;
     fm_render_begin(ops);
     fm_standard_render_page_indicator(ops, model->page_number,
                                       model->page_count);
-    fm_render_text(ops, 8, 10,
-                   model->entry_name ? model->entry_name : "PAGE",
-                   FM_RENDER_TITLE);
-    fm_render_text(ops, 176, 10, "HOME EXIT", FM_RENDER_LABEL);
-    fm_render_text(ops, 8, 52, model->entry_name, FM_RENDER_HEADING);
-    fm_render_text(ops, 8, 94, "INERT STUB FAMILY", FM_RENDER_LABEL);
-    fm_render_text(ops, 8, 124, "PRESS ENTRY BUTTON TO CYCLE",
-                   FM_RENDER_LABEL);
-    fm_render_text(ops, 8, 158, "OCT / ARP REMAIN ACTIVE", FM_RENDER_DIM);
+    fm_render_text(ops, 8, 10, "DEV", FM_RENDER_TITLE);
+    fm_render_text(ops, 184, 10, "HOME EXIT", FM_RENDER_LABEL);
+    if (model->page == 0u) {
+        fm_render_text(ops, 8, 52, "VERSION", FM_RENDER_LABEL);
+        fm_render_text(ops, 88, 52, model->version ? model->version : "--",
+                       FM_RENDER_VALUE);
+        fm_render_text(ops, 8, 84, "BUILD", FM_RENDER_LABEL);
+        fm_render_text(ops, 88, 84,
+                       model->build_id ? model->build_id : "--",
+                       FM_RENDER_VALUE);
+        fm_render_text(ops, 8, 116, "PACKAGE", FM_RENDER_LABEL);
+        fm_render_text(ops, 88, 116,
+                       model->package_id ? model->package_id : "--",
+                       FM_RENDER_VALUE);
+    } else if (model->capabilities & FM_DEV_CAP_NOTE_INPUT) {
+        fm_render_text(ops, 8, 52, "CURRENT NOTE", FM_RENDER_LABEL);
+        fm_render_text(ops, 8, 76,
+                       model->note_name ? model->note_name : "--",
+                       FM_RENDER_VALUE);
+        fm_render_text(ops, 72, 76, "MIDI", FM_RENDER_LABEL);
+        fm_render_text(ops, 112, 76, model->note ? model->note : "--",
+                       FM_RENDER_VALUE);
+        fm_render_text(ops, 8, 108, "SOURCE", FM_RENDER_LABEL);
+        fm_render_text(ops, 72, 108, model->source ? model->source : "--",
+                       FM_RENDER_VALUE);
+        fm_render_text(ops, 8, 140, "GATE", FM_RENDER_LABEL);
+        fm_render_text(ops, 72, 140, model->gate ? model->gate : "IDLE",
+                       FM_RENDER_VALUE);
+        fm_render_text(ops, 128, 140, "HELD", FM_RENDER_LABEL);
+        fm_render_text(ops, 176, 140, model->held ? model->held : "0",
+                       FM_RENDER_VALUE);
+        fm_render_text(ops, 8, 172, "OCTAVE", FM_RENDER_LABEL);
+        fm_render_text(ops, 72, 172,
+                       model->capabilities & FM_DEV_CAP_OCTAVE
+                           ? (model->octave ? model->octave : "--")
+                           : "N/A",
+                       FM_RENDER_VALUE);
+        fm_render_text(ops, 8, 196,
+                       model->capabilities & FM_DEV_CAP_MIDI
+                           ? "MIDI 0..127 IN DEV" : "NO MIDI INPUT IN DEV",
+                       FM_RENDER_DIM);
+    } else {
+        fm_render_text(ops, 8, 52, "CURRENT INPUT", FM_RENDER_LABEL);
+        fm_render_text(ops, 8, 76, "NO NOTE INPUT", FM_RENDER_VALUE);
+        fm_render_text(ops, 8, 108, "SOURCE", FM_RENDER_LABEL);
+        fm_render_text(ops, 72, 108, "N/A", FM_RENDER_VALUE);
+        fm_render_text(ops, 8, 140, "GATE", FM_RENDER_LABEL);
+        fm_render_text(ops, 72, 140, "N/A", FM_RENDER_VALUE);
+        fm_render_text(ops, 128, 140, "HELD", FM_RENDER_LABEL);
+        fm_render_text(ops, 176, 140, "N/A", FM_RENDER_VALUE);
+        fm_render_text(ops, 8, 172, "OCTAVE", FM_RENDER_LABEL);
+        fm_render_text(ops, 72, 172, "N/A", FM_RENDER_VALUE);
+        fm_render_text(ops, 8, 196, "NO MIDI INPUT IN DEV", FM_RENDER_DIM);
+    }
+    fm_render_text(ops, 8, 222, "SEL: NEXT DEV PAGE", FM_RENDER_LABEL);
     fm_render_end(ops);
 }
 

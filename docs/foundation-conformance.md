@@ -18,8 +18,11 @@ correction or capability.
 ## Adopted Foundation services
 
 NRDLR uses the shared calibration, control, credits, display, encoder, FX,
-gesture, LED, MIDI, page, renderer, and phase/mode-extended LFO services. The
-product workflow runs the corresponding framework tests and host smoke tests.
+gesture, LED, MIDI, note, page, renderer, and phase/mode-extended LFO
+services. The product workflow runs the corresponding framework tests and host
+smoke tests. The Foundation renderer snapshot now includes the standard family
+renderer API (`EDIT`, `ENV`, `SAVE`, `REC`, and `SEQ`); NRDLR will use that API
+for future SAVE pages rather than adding a product-local layout.
 The snapshot includes Foundation's versioned persistence schema, generic
 bounded slot backend, CRC validation, migration staging, and deferred write
 helpers. NRDLR now connects those services to its product-owned patch payload;

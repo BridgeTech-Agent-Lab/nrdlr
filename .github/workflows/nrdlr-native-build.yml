@@ -219,6 +219,8 @@ jobs:
           /tmp/nrdlr-output-test
           cc -std=c99 -Wall -Wextra -Werror -Iproject project/framework/calibration_test.c -o /tmp/nrdlr-calibration-test
           /tmp/nrdlr-calibration-test
+          cc -std=c99 -Wall -Wextra -Werror -Iproject project/framework/render_test.c -o /tmp/nrdlr-render-test
+          /tmp/nrdlr-render-test
 
       - name: Overlay NRDLR and Foundation services
         shell: bash
@@ -250,6 +252,8 @@ jobs:
           cp project/framework/lfo.h fm1-base/nrdlr/framework/lfo.h
           cp project/framework/lfo_control.h fm1-base/nrdlr/framework/lfo_control.h
           cp project/framework/credits.h fm1-base/nrdlr/framework/credits.h
+          cp project/framework/dev.h fm1-base/nrdlr/framework/dev.h
+          cp project/framework/note.h fm1-base/nrdlr/framework/note.h
           cp project/framework/page.h fm1-base/nrdlr/framework/page.h
           cp project/framework/render.h fm1-base/nrdlr/framework/render.h
           cp project/framework/output.h fm1-base/nrdlr/framework/output.h

@@ -2476,13 +2476,18 @@ static void draw_stereo_page(void)
 
 static void draw_main_output_page(void)
 {
-    char page_number[8], page_count[8], main_db[16];
+    char page_number[8], page_count[8], main_db[16], master[16];
     FmMainOutputRenderModel model;
 
     nrdlr_page_strings(page_number, page_count);
     int_text(voice.main_output.db, main_db);
-    model.db = main_db;
+    int_text((int32_t)(plat_master() * 100u / 4096u), master);
+    model.main_db = main_db;
     model.default_db = "-24 dB";
+    model.master = master;
+    model.range = "-24..0";
+    model.control = "K1";
+    model.safe_start = "LOW";
     model.page_number = page_number;
     model.page_count = page_count;
     fm_standard_render_main_output(&nrdlr_render_ops, &model);
@@ -2526,7 +2531,7 @@ static void draw_fx_page(void)
     }
     const FmFxDescriptor *effect = fm_fx_shell_selected(&voice.fx);
     char formatted[FM_FX_PARAMETER_COUNT][16];
-    char selected[16];
+    char selected[16], page_number[8], page_count[8];
     const char *parameter_values[FM_FX_PARAMETER_COUNT];
     uint8_t parameter_bars[FM_FX_PARAMETER_COUNT];
 
@@ -2553,6 +2558,7 @@ static void draw_fx_page(void)
         }
     }
     int_text((int32_t)voice.fx.selected + 1, selected);
+    nrdlr_page_strings(page_number, page_count);
     FmFxRenderModel model = {
         .effect = effect,
         .selected = voice.fx.selected,
@@ -2565,7 +2571,9 @@ static void draw_fx_page(void)
         .parameter_bars = {
             parameter_bars[0], parameter_bars[1], parameter_bars[2],
             parameter_bars[3]
-        }
+        },
+        .page_number = page_number,
+        .page_count = page_count
     };
     fm_standard_render_fx(&nrdlr_render_ops, &model);
 }
@@ -2700,14 +2708,14 @@ static void draw_lfo_page(void)
     mode[3] = '-';
     mode[4] = control->mode & FM_LFO_MODE_SYNC ? 'S' : '-';
     mode[5] = 0;
-    model.destination = destination[index];
-    model.enabled = control->enabled ? "ON" : "OFF";
+    model.title = destination[index];
     model.rate = rate;
     model.depth = depth;
     model.waveform = waveform;
     model.phase = phase;
     model.mode = mode;
     model.delay = delay;
+    model.active = control->enabled ? "ACTIVE" : "OFF";
     model.page_number = page_number;
     model.page_count = page_count;
     fm_standard_render_lfo(&nrdlr_render_ops, &model);
