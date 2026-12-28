@@ -707,6 +707,12 @@ patch_load 0
 expect patch_last_result 0
 
 patch_reset
+turn SELECT 2
+turn PRESET 5
+turn K1 9
+tap OCT+
+expect field 2
+expect parts 5
 press SAVE
 wait 1600
 expect save_page 1
