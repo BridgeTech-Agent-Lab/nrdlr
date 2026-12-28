@@ -679,9 +679,9 @@ expect rec_led 1
 wait 300
 expect rec_led 0
 
-# The persistence pilot is host-only plumbing for now. It exercises the
-# product-owned payload and Foundation's deferred backend without changing
-# SAVE's existing HOLD behavior or adding a user-facing patch UI yet.
+# SAVE's short press remains HOLD. Holding SAVE opens the one-page Foundation
+# SAVE family: K1 selects a slot, SAVE writes it, EDIT recalls it, and REC
+# clears it.
 patch_reset
 turn SELECT 2
 turn PRESET 5
@@ -705,3 +705,28 @@ patch_clear 0
 expect patch_last_result 2
 patch_load 0
 expect patch_last_result 0
+
+patch_reset
+press SAVE
+wait 100
+expect save_page 1
+expect page_count 1
+release SAVE
+turn K1 2
+expect patch_slot 2
+tap SAVE
+expect patch_save_pending 1
+wait 600
+expect patch_save_pending 0
+expect patch_last_result 1
+patch_reset
+tap EDIT
+expect patch_last_result 1
+expect field 2
+expect parts 5
+tap REC
+expect patch_last_result 2
+tap EDIT
+expect patch_last_result 0
+tap HOME
+expect save_page 0

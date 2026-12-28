@@ -42,6 +42,6 @@ render timing is not a substitute for target-cycle measurements.
 - [x] Use Foundation's bounded, CRC-protected persistence helpers and the
   target storage API with deferred foreground writes; do not add an NRDLR-only
   raw storage format.
-- [ ] Add user-facing save/recall/clear controls and status feedback later.
-  Preserve SAVE's existing short-press HOLD behavior until that interface is
-  designed and tested.
+- [x] Add the first user-facing SAVE family page. Holding SAVE opens the page;
+  K1 selects one of eight slots, short SAVE writes, short EDIT recalls, and
+  short REC clears. Preserve SAVE's short-press HOLD behavior outside the page.

@@ -60,6 +60,12 @@ enum {
         + NRDLR_PATCH_PAYLOAD_BYTES,
 };
 enum { NRDLR_MIDI_CHANNEL_MIN = 1u, NRDLR_MIDI_CHANNEL_MAX = 16u };
+enum {
+    NRDLR_PATCH_STATUS_EMPTY,
+    NRDLR_PATCH_STATUS_SAVING,
+    NRDLR_PATCH_STATUS_SAVED,
+    NRDLR_PATCH_STATUS_LOADED
+};
 
 /* The browser reference uses a dark green-gray instrument palette. Native
  * primitives are opaque, so these are solid approximations of its grid,
@@ -104,6 +110,7 @@ typedef struct {
     uint8_t midi_page;
     uint8_t stereo_page;
     uint8_t lfo_page;
+    uint8_t save_page;
     uint8_t midi_channel;
     uint8_t developer_ui;
     uint8_t developer_page;
@@ -136,6 +143,7 @@ typedef struct {
     uint8_t patch_payload[NRDLR_PATCH_PAYLOAD_BYTES];
     uint8_t patch_save_slot;
     uint8_t patch_save_pending;
+    uint8_t patch_status;
     int patch_last_result;
     FoundationLibraryBitCrusher bitcrusher;
     FoundationLibraryKillerBeeFilter killer_bee_filter;
@@ -175,9 +183,11 @@ enum {
     NRDLR_PAGE_LFO_8 = 12u,
     NRDLR_PAGE_STEREO = 13u,
     NRDLR_PAGE_MAIN_OUTPUT = 14u,
+    NRDLR_PAGE_SAVE = 15u,
     NRDLR_PAGE_FAMILY_MIDI = 1u,
     NRDLR_PAGE_FAMILY_FX = 2u,
     NRDLR_PAGE_FAMILY_LFO = 3u,
+    NRDLR_PAGE_FAMILY_SAVE = 4u,
     NRDLR_PAGE_PERFORMANCE = (1u << B_OCTDN) | (1u << B_OCTUP),
 };
 
@@ -210,6 +220,8 @@ static const FmPageDescriptor nrdlr_pages[] = {
      FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
     {NRDLR_PAGE_LFO_8, NRDLR_PAGE_FAMILY_LFO, B_LFO, B_HOME,
      FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
+    {NRDLR_PAGE_SAVE, NRDLR_PAGE_FAMILY_SAVE, B_SAVE, B_HOME,
+     FM_PAGE_SHORT, NRDLR_PAGE_PERFORMANCE},
 };
 
 enum { NRDLR_PAGE_DESCRIPTOR_COUNT = sizeof nrdlr_pages /
@@ -222,6 +234,7 @@ static void nrdlr_page_activate(uint8_t page)
     voice.stereo_page = page == NRDLR_PAGE_STEREO;
     voice.lfo_page = page >= NRDLR_PAGE_LFO_1 && page <= NRDLR_PAGE_LFO_8
         ? (uint8_t)(page - NRDLR_PAGE_LFO_1 + 1u) : 0u;
+    voice.save_page = page == NRDLR_PAGE_SAVE;
     fm_calibration_exit(&voice.fx_calibration);
     if (page >= NRDLR_PAGE_FX_BITCRUSH && page <= NRDLR_PAGE_FX_TREMOLO) {
         fm_fx_shell_enter(&voice.fx);
@@ -237,6 +250,7 @@ static void nrdlr_page_exit(void)
     voice.midi_page = 0u;
     voice.stereo_page = 0u;
     voice.lfo_page = 0u;
+    voice.save_page = 0u;
     fm_calibration_exit(&voice.fx_calibration);
     fm_fx_shell_exit(&voice.fx);
     fm_page_controller_exit(&voice.pages);
@@ -1333,6 +1347,7 @@ static void nrdlr_patch_request_save(uint16_t slot)
         return;
     voice.patch_save_slot = (uint8_t)slot;
     voice.patch_save_pending = 1u;
+    voice.patch_status = NRDLR_PATCH_STATUS_SAVING;
     fm_persistence_store_request(
         &voice.persistence, NRDLR_PATCH_SAVE_DELAY_FRAMES);
 }
@@ -1346,7 +1361,23 @@ static void nrdlr_patch_drain_save(void)
         return;
     result = nrdlr_patch_save_slot(voice.patch_save_slot);
     voice.patch_last_result = result;
+    voice.patch_status = result == FM_PERSISTENCE_STORE_SAVED
+        ? NRDLR_PATCH_STATUS_SAVED : NRDLR_PATCH_STATUS_EMPTY;
     voice.patch_save_pending = 0u;
+}
+
+static const char *nrdlr_patch_status(void)
+{
+    switch (voice.patch_status) {
+    case NRDLR_PATCH_STATUS_SAVING:
+        return "SAVING";
+    case NRDLR_PATCH_STATUS_SAVED:
+        return "SAVED";
+    case NRDLR_PATCH_STATUS_LOADED:
+        return "LOADED";
+    default:
+        return "EMPTY";
+    }
 }
 
 static int32_t slew_parameter(int32_t current, int32_t target)
@@ -1588,8 +1619,14 @@ static void drain_buttons(void)
 
     if (events.long_press & (1u << B_PLAY))
         nrldlr_panic();
-    if (!voice.credits_page && (events.short_press & (1u << B_REC))) {
+    if (!voice.credits_page && !voice.save_page
+        && (events.short_press & (1u << B_REC))) {
         randomize_patch();
+        return;
+    }
+    if (!voice.credits_page && !voice.save_page
+        && (events.long_press & (1u << B_SAVE))) {
+        nrdlr_page_activate(NRDLR_PAGE_SAVE);
         return;
     }
     if (voice.developer_ui && (events.pressed & (1u << B_SEL)))
@@ -1597,6 +1634,37 @@ static void drain_buttons(void)
     if (voice.credits_page) {
         if (events.short_press & (1u << B_HOME))
             voice.credits_page = 0u;
+        return;
+    }
+    if (voice.save_page) {
+        if (events.long_press & (1u << B_EDIT)) {
+            nrdlr_page_exit();
+            voice.credits_page = 1u;
+        } else if (events.short_press & (1u << B_HOME))
+            nrdlr_page_exit();
+        else if (events.short_press & (1u << B_SAVE))
+            nrdlr_patch_request_save(voice.patch_save_slot);
+        else if (events.short_press & (1u << B_EDIT)) {
+            voice.patch_last_result = nrdlr_patch_load_slot(
+                voice.patch_save_slot);
+            voice.patch_status = voice.patch_last_result == FM_PERSISTENCE_CURRENT
+                || voice.patch_last_result == FM_PERSISTENCE_MIGRATED
+                ? NRDLR_PATCH_STATUS_LOADED : NRDLR_PATCH_STATUS_EMPTY;
+        }
+        else if (events.short_press & (1u << B_REC)) {
+            voice.patch_save_pending = 0u;
+            voice.patch_last_result = fm_persistence_store_clear(
+                &voice.persistence, voice.patch_save_slot);
+            voice.patch_status = NRDLR_PATCH_STATUS_EMPTY;
+        } else if (events.short_press & (1u << B_PLAY))
+            transport_toggle_latched();
+        else if (events.pressed & (1u << B_GLO))
+            nrdlr_page_select(B_GLO);
+        else if (events.pressed & (1u << B_FX))
+            nrdlr_page_select(B_FX);
+        else if (events.pressed & (1u << B_LFO))
+            nrdlr_page_select(B_LFO);
+        adjust_parts(events.pressed);
         return;
     }
     if (voice.lfo_page) {
@@ -1687,6 +1755,21 @@ static void drain_encoders(void)
 {
     if (voice.credits_page)
         return;
+    if (voice.save_page) {
+        for (uint32_t role = EN_SELECT; role <= EN_K4; ++role) {
+            int32_t delta = fm_encoder_accelerated_delta(
+                &voice.acceleration[role], plat_enc((int)role));
+            if (role == EN_K1 && delta) {
+                int32_t slot = (int32_t)voice.patch_save_slot + delta;
+                if (slot < 0)
+                    slot = 0;
+                if (slot >= NRDLR_PATCH_SLOT_COUNT)
+                    slot = NRDLR_PATCH_SLOT_COUNT - 1u;
+                voice.patch_save_slot = (uint8_t)slot;
+            }
+        }
+        return;
+    }
     if (voice.lfo_page) {
         uint32_t index = voice.lfo_page - 1u;
         FmLfoControl *control = &voice.lfo_controls[index];
@@ -1840,6 +1923,10 @@ static void update_lights(void)
         bright_buttons |= 1u << B_EDIT;
         bright_buttons |= 1u << B_HOME;
     }
+    if (voice.save_page) {
+        bright_buttons |= 1u << B_SAVE;
+        bright_buttons |= 1u << B_HOME;
+    }
     if (voice.developer_ui) {
         bright_buttons |= 1u << B_EDIT;
         bright_buttons |= 1u << B_SEL;
@@ -1899,8 +1986,12 @@ void app_init(void)
                                   sizeof nrdlr_fx_descriptors[0]; ++index)
         fm_fx_shell_register(&voice.fx, &nrdlr_fx_descriptors[index]);
     voice.patch_last_result = FM_PERSISTENCE_REJECTED;
-    if (nrdlr_patch_store_init())
+    if (nrdlr_patch_store_init()) {
         voice.patch_last_result = nrdlr_patch_load_slot(0u);
+        if (voice.patch_last_result == FM_PERSISTENCE_CURRENT
+            || voice.patch_last_result == FM_PERSISTENCE_MIGRATED)
+            voice.patch_status = NRDLR_PATCH_STATUS_LOADED;
+    }
 }
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
@@ -2578,6 +2669,25 @@ static void draw_fx_page(void)
     fm_standard_render_fx(&nrdlr_render_ops, &model);
 }
 
+static void draw_save_page(void)
+{
+    char slot[8], page_number[8], page_count[8];
+    FmStandardFamilyRenderModel model = {
+        .heading = "PATCH MEMORY",
+        .status = nrdlr_patch_status(),
+        .control_names = {"SLOT", "SAVE", "LOAD", "CLEAR"},
+        .control_values = {slot, "WRITE", "RECALL", "ERASE"},
+        .instruction = "K1 SLOT 0-7",
+        .footer = "SAVE WRITE  EDIT LOAD  REC CLEAR",
+        .page_number = page_number,
+        .page_count = page_count
+    };
+
+    int_text(voice.patch_save_slot, slot);
+    nrdlr_page_strings(page_number, page_count);
+    fm_standard_render_save(&nrdlr_render_ops, &model);
+}
+
 static void draw_credits_page(void)
 {
     cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, C_BLACK);
@@ -2744,6 +2854,12 @@ static void draw_ui(void)
     signature = fm_display_signature_mix(signature, voice.pages.active_id);
     signature = fm_display_signature_mix(signature, voice.stereo_width);
     signature = fm_display_signature_mix(signature, voice.lfo_page);
+    signature = fm_display_signature_mix(signature, voice.save_page);
+    signature = fm_display_signature_mix(signature, voice.patch_save_slot);
+    signature = fm_display_signature_mix(signature, voice.patch_save_pending);
+    signature = fm_display_signature_mix(signature, voice.patch_status);
+    signature = fm_display_signature_mix(
+        signature, (uint32_t)voice.patch_last_result);
     signature = fm_display_signature_mix(signature, voice.developer_ui);
     signature = fm_display_signature_mix(signature, voice.developer_page);
     signature = fm_display_signature_mix(signature, gate_source_active());
@@ -2804,6 +2920,10 @@ static void draw_ui(void)
     }
     if (voice.credits_page) {
         draw_credits_page();
+        return;
+    }
+    if (voice.save_page) {
+        draw_save_page();
         return;
     }
     if (voice.midi_page) {
@@ -2942,12 +3062,17 @@ int app_host_cmd(const char *cmd, const char *a, const char *b,
         if (!nrdlr_patch_host_slot(a, &slot))
             return 0;
         voice.patch_last_result = nrdlr_patch_save_slot(slot);
+        voice.patch_status = voice.patch_last_result == FM_PERSISTENCE_STORE_SAVED
+            ? NRDLR_PATCH_STATUS_SAVED : NRDLR_PATCH_STATUS_EMPTY;
         return 1;
     }
     if (same_text(cmd, "patch_load")) {
         if (!nrdlr_patch_host_slot(a, &slot))
             return 0;
         voice.patch_last_result = nrdlr_patch_load_slot(slot);
+        voice.patch_status = voice.patch_last_result == FM_PERSISTENCE_CURRENT
+            || voice.patch_last_result == FM_PERSISTENCE_MIGRATED
+            ? NRDLR_PATCH_STATUS_LOADED : NRDLR_PATCH_STATUS_EMPTY;
         return 1;
     }
     if (same_text(cmd, "patch_clear")) {
@@ -2955,6 +3080,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b,
             return 0;
         voice.patch_last_result = fm_persistence_store_clear(
             &voice.persistence, slot);
+        voice.patch_status = NRDLR_PATCH_STATUS_EMPTY;
         return 1;
     }
     if (same_text(cmd, "patch_reset")) {
@@ -3003,6 +3129,8 @@ int app_expect(const char *what, int *got)
     else if (same_text(what, "midi_page")) *got = voice.midi_page;
     else if (same_text(what, "stereo_page")) *got = voice.stereo_page;
     else if (same_text(what, "stereo_width")) *got = voice.stereo_width;
+    else if (same_text(what, "save_page")) *got = voice.save_page;
+    else if (same_text(what, "patch_slot")) *got = voice.patch_save_slot;
     else if (same_text(what, "main_output_page"))
         *got = voice.pages.active_id == NRDLR_PAGE_MAIN_OUTPUT;
     else if (same_text(what, "main_db"))

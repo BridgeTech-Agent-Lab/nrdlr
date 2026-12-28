@@ -21,12 +21,15 @@ NRDLR uses the shared calibration, control, credits, display, encoder, FX,
 gesture, LED, MIDI, note, page, renderer, and phase/mode-extended LFO
 services. The product workflow runs the corresponding framework tests and host
 smoke tests. The Foundation renderer snapshot now includes the standard family
-renderer API (`EDIT`, `ENV`, `SAVE`, `REC`, and `SEQ`); NRDLR will use that API
-for future SAVE pages rather than adding a product-local layout.
+renderer API (`EDIT`, `ENV`, `SAVE`, `REC`, and `SEQ`); NRDLR uses that API for
+its SAVE page rather than adding a product-local layout.
 The snapshot includes Foundation's versioned persistence schema, generic
 bounded slot backend, CRC validation, migration staging, and deferred write
-helpers. NRDLR now connects those services to its product-owned patch payload;
-the user-facing save/recall controls remain a separate product UI task.
+helpers. NRDLR connects those services to its product-owned patch payload and
+uses the Foundation SAVE renderer for its first user-facing save/recall page.
+Holding SAVE opens that page; K1 selects a slot, short SAVE writes it, short
+EDIT recalls it, and short REC clears it. A short SAVE outside the page retains
+NRDLR's existing HOLD behavior.
 Each NRDLR LFO page now follows the Foundation control order: K1/K2/K3/K4
 edit rate, depth, waveform, and delay; PRESETS edits phase; and ALGORITHM
 selects the eight invert/reset/sync mode combinations.

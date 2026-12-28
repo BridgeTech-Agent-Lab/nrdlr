@@ -455,6 +455,10 @@ jobs:
           grep -Fq 'FmLfoBank lfos' nrdlr/app.c
           grep -Fq 'lfo_page' nrdlr/app.c
           grep -Fq 'draw_lfo_page' nrdlr/app.c
+          grep -Fq 'draw_save_page' nrdlr/app.c
+          grep -Fq 'fm_standard_render_save' nrdlr/app.c
+          grep -Fq 'NRDLR_PAGE_SAVE' nrdlr/app.c
+          grep -Fq 'nrdlr_patch_status' nrdlr/app.c
           grep -Fq '#include "framework/page.h"' nrdlr/app.c
           grep -Fq '#include "framework/render.h"' nrdlr/app.c
           grep -Fq 'FmPageDescriptor nrdlr_pages[]' nrdlr/app.c
@@ -483,6 +487,8 @@ jobs:
           grep -Fq 'NRDLR_LFO_COUNT = 8u' nrdlr/app.c
           grep -Fq 'expect lfo_active 0' nrdlr/tests/basic.txt
           grep -Fq 'expect lfo_page 1' nrdlr/tests/basic.txt
+          grep -Fq 'expect save_page 1' nrdlr/tests/basic.txt
+          grep -Fq 'expect patch_slot 2' nrdlr/tests/basic.txt
           grep -Fq 'expect page_number 1' nrdlr/tests/basic.txt
           grep -Fq 'expect page_count 8' nrdlr/tests/basic.txt
           grep -Fq 'expect lfo_page 8' nrdlr/tests/basic.txt
