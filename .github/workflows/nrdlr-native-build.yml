@@ -573,7 +573,7 @@ jobs:
           grep -Fq 'fm_calibration_adjust' nrdlr/app.c
           grep -Fq 'fm_calibration_label' nrdlr/app.c
           grep -Fq 'fm_gesture_update' nrdlr/app.c
-          grep -Fq 'plat_lights(bright_buttons, midi_keys' nrdlr/app.c
+          grep -Fq 'plat_lights(bright_buttons, bright_keys' nrdlr/app.c
           grep -Fq 'LED_PLAY_GREEN' nrdlr/app.c
           grep -Fq 'voice.running ? play_button : LED_PLAY_GREEN' nrdlr/app.c
           grep -Fq 'NRDLR_PLAY_HOLD_FRAMES' nrdlr/app.c
