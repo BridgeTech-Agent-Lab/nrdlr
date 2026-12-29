@@ -2780,6 +2780,7 @@ static void draw_save_selector(void)
     for (uint32_t index = 0u; index < 3u; ++index)
         cv_text(label_x[index], 174, &FONT_B, labels[index],
                 index == mode ? NRDLR_LIME_COLOR : NRDLR_LABEL_COLOR);
+    cv_text(8, 218, &FONT_XS, "K1: SELECT", NRDLR_LABEL_COLOR);
     cv_blit(0, 0);
 }
 
