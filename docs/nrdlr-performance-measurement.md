@@ -1,8 +1,13 @@
 # NRDLR performance measurement plan
 
-This document records the future measurement needed to determine how much
+This document records the target measurement needed to determine how much
 real-time and memory headroom NRDLR has on the FM-1. Host render timing is not
 enough: it measures the desktop test process rather than the FM-1 target.
+
+The NRDLR native workflow has an opt-in `target_measurement` dispatch input.
+When enabled, it adds `debug_stats = true` to the generated diagnostic
+configuration and the application enables the platform counters at boot. The
+normal push and release builds do not enable these counters.
 
 ## Audio callback budget
 
@@ -23,10 +28,24 @@ The worst-case matrix is:
 - active gate and sustained audio;
 - MIDI traffic present but not continuous enough to invalidate the test.
 
-Record maximum callback cycles, average callback cycles, available callback
-cycles, and percentage headroom. A practical acceptance target is to keep the
-worst-case callback below roughly 70–80% of its deadline, leaving room for
-interrupts, MIDI, display activity, and timing variation.
+Compare these transport/gate states using the same patch and control values:
+
+- PLAY-latched drone with no keybed key held;
+- keybed-momentary drone with one key held;
+- PLAY-latched drone while a keybed key is held, which should mute the gate;
+- transport stopped with a keybed key still held; and
+- fully idle with no transport or gate source.
+
+Record whether the field animation is moving, whether PLAY short presses are
+recognized, and whether keybed press/release transitions are recognized. A
+keybed action that mutes or freezes the display is not by itself evidence of a
+lower DSP cost; compare the target counters for the same interval.
+
+Record the raw `fm1_remote.py stats` output, including `late`, `maxus`, `gap`,
+`pass`, crashes, and stack headroom, for each test interval. A practical
+acceptance target is to keep the worst-case callback below roughly 70–80% of its
+deadline, leaving room for interrupts, MIDI, display activity, and timing
+variation.
 
 ## Display budget
 
@@ -57,3 +76,10 @@ diagnostics pass.
 No target-cycle measurement has been captured yet. Until one exists, hardware
 success and clean audio are encouraging but should not be treated as a formal
 headroom guarantee.
+
+## Diagnostic provenance
+
+Retain the workflow run URL, diagnostic package SHA-256, NRDLR build ID, target
+measurement flag, FM-1 model, flash JEDEC ID, test duration, raw stats output,
+and visible audio/UI faults together. The diagnostic package is not a release
+candidate.

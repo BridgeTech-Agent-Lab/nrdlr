@@ -23,6 +23,12 @@ on:
       - "fmhub.md"
       - ".github/workflows/nrdlr-native-build.yml"
   workflow_dispatch:
+    inputs:
+      target_measurement:
+        description: "Build the diagnostic-only package with FM-1 target timing counters"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -41,6 +47,7 @@ jobs:
       FOUNDATION_SNAPSHOT_REF: 5dfba454f7e9bdca78412e7b44bf33c5d8a0c8f6
       FOUNDATION_LIBRARY_REF: 277b32de92befe9ba79c756cf1613d435f83a560
       NRDLR_ID_PREFIX: FM-1_8312
+      NRDLR_TARGET_MEASUREMENT: ${{ inputs.target_measurement || 'false' }}
 
     steps:
       - name: Check out project
@@ -266,6 +273,7 @@ jobs:
           test -s fm1-base/nrdlr/foundation_library/killer_bee_filter.h
           test -s fm1-base/nrdlr/foundation_library/tremolo.h
           python3 - <<'PY'
+          import os
           from pathlib import Path
           import re
 
@@ -294,6 +302,16 @@ jobs:
                   raise SystemExit("mirror metadata update failed")
           else:
               text += "\nmirror = true\n"
+          if os.environ.get("NRDLR_TARGET_MEASUREMENT") == "true":
+              if not re.search(r'(?m)^debug_stats\s*=', text):
+                  text += "debug_stats = true\n"
+              else:
+                  text, count = re.subn(r'(?m)^debug_stats\s*=.*$',
+                                        'debug_stats = true', text, count=1)
+                  if count != 1:
+                      raise SystemExit("debug stats metadata update failed")
+          else:
+              text = re.sub(r'(?m)^debug_stats\s*=.*\n?', '', text)
           path.write_text(text)
           PY
 
@@ -325,6 +343,13 @@ jobs:
           grep -Fq 'voice.pages.active_id' nrdlr/app.c
           grep -Fq '.page_number = page_number' nrdlr/app.c
           grep -Fq 'fm_standard_render_main_output' nrdlr/framework/render.h
+          grep -Fq '#ifdef FM1B_DBGSTATS' nrdlr/app.c
+          grep -Fq 'plat_stats_enable(1)' nrdlr/app.c
+          if [[ "$NRDLR_TARGET_MEASUREMENT" == "true" ]]; then
+            grep -Fq 'debug_stats = true' nrdlr/fm1.toml
+          else
+            ! grep -Fq 'debug_stats = true' nrdlr/fm1.toml
+          fi
           if [[ "$GITHUB_REF" == refs/tags/nrdlr-v* ]]; then
             release="${GITHUB_REF_NAME#nrdlr-v}"
             test -n "$release"
@@ -664,6 +689,7 @@ jobs:
               f"nrdlr_identity_prefix {os.environ['NRDLR_ID_PREFIX']}\n"
               f"nrdlr_build_id {os.environ['NRDLR_EXPECTED_BUILD_ID']}\n"
               f"nrdlr_package_identity {product}\n"
+              f"target_measurement_diagnostic {os.environ['NRDLR_TARGET_MEASUREMENT']}\n"
               f"host_wav_bytes {wav.stat().st_size}\n"
               f"host_pcm_bytes {len(frames)}\n"
               f"host_extreme_wav_bytes {extreme_wav.stat().st_size}\n"

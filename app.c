@@ -2066,6 +2066,9 @@ void app_init(void)
             || voice.patch_last_result == FM_PERSISTENCE_MIGRATED)
             voice.patch_status = NRDLR_PATCH_STATUS_LOADED;
     }
+#ifdef FM1B_DBGSTATS
+    plat_stats_enable(1);
+#endif
 }
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
