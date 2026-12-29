@@ -1686,7 +1686,7 @@ static void drain_buttons(void)
 
     if (events.long_press & (1u << B_PLAY))
         nrldlr_panic();
-    if (!voice.credits_page && !voice.save_page
+    if (!voice.credits_page
         && (events.short_press & (1u << B_REC))) {
         randomize_patch();
         return;
@@ -1957,16 +1957,28 @@ static void update_lights(void)
     if (voice.fx.active) {
         bright_buttons |= 1u << B_FX;
         bright_buttons |= 1u << B_HOME;
+        bright_buttons |= 1u << B_LFO;
+        bright_buttons |= 1u << B_GLO;
+        bright_buttons |= 1u << B_SAVE;
+        bright_buttons |= 1u << B_REC;
         if (nrdlr_fx_calibration_count(voice.fx.selected))
             bright_buttons |= 1u << B_SEL;
     }
     if (voice.midi_page) {
         bright_buttons |= 1u << B_GLO;
         bright_buttons |= 1u << B_HOME;
+        bright_buttons |= 1u << B_FX;
+        bright_buttons |= 1u << B_LFO;
+        bright_buttons |= 1u << B_SAVE;
+        bright_buttons |= 1u << B_REC;
     }
     if (voice.lfo_page) {
         bright_buttons |= 1u << B_LFO;
         bright_buttons |= 1u << B_HOME;
+        bright_buttons |= 1u << B_FX;
+        bright_buttons |= 1u << B_GLO;
+        bright_buttons |= 1u << B_SAVE;
+        bright_buttons |= 1u << B_REC;
     }
     if (voice.credits_page) {
         bright_buttons |= 1u << B_EDIT;
@@ -1978,10 +1990,15 @@ static void update_lights(void)
         bright_buttons |= 1u << B_FX;
         bright_buttons |= 1u << B_LFO;
         bright_buttons |= 1u << B_GLO;
+        bright_buttons |= 1u << B_REC;
     } else if (!voice.credits_page && !voice.developer_ui
                && !voice.midi_page && !voice.lfo_page
                && !voice.fx.active) {
+        bright_buttons |= 1u << B_FX;
+        bright_buttons |= 1u << B_LFO;
+        bright_buttons |= 1u << B_GLO;
         bright_buttons |= 1u << B_SAVE;
+        bright_buttons |= 1u << B_REC;
     }
     if (voice.developer_ui) {
         bright_buttons |= 1u << B_EDIT;
@@ -3228,6 +3245,8 @@ int app_expect(const char *what, int *got)
         *got = voice.patch_last_result;
     else if (same_text(what, "rec_led"))
         *got = (voice.leds.bright_buttons & (1u << B_REC)) != 0u;
+    else if (same_text(what, "save_led"))
+        *got = (voice.leds.bright_buttons & (1u << B_SAVE)) != 0u;
     else if (same_text(what, "lfo_page")) *got = voice.lfo_page;
     else if (same_text(what, "page_number")) *got = (int)nrdlr_page_number();
     else if (same_text(what, "page_count")) *got = (int)nrdlr_page_count();

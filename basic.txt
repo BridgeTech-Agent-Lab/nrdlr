@@ -11,6 +11,11 @@ expect spread 9288
 expect trig_mix 15480
 expect led_keys 1
 expect play_led_green 1
+expect fx_led 1
+expect lfo_led 1
+expect glo_led 1
+expect save_led 1
+expect rec_led 1
 
 # MIDI realtime transport is global and is accepted regardless of the
 # selected channel. Continue follows Start; Stop halts the drone.
@@ -32,6 +37,10 @@ expect play_led_red 0
 expect fx_led 1
 expect sel_led 1
 expect home_led 1
+expect lfo_led 1
+expect glo_led 1
+expect save_led 1
+expect rec_led 1
 expect fx_selected 0
 expect page_number 1
 expect page_count 3
@@ -135,6 +144,10 @@ expect glo_led 1
 expect play_led_green 1
 expect play_led_red 0
 expect home_led 1
+expect fx_led 1
+expect lfo_led 1
+expect save_led 1
+expect rec_led 1
 expect stereo_page 1
 expect page_number 1
 expect page_count 3
@@ -399,6 +412,10 @@ expect lfo_led 1
 expect play_led_green 1
 expect play_led_red 0
 expect home_led 1
+expect fx_led 1
+expect glo_led 1
+expect save_led 1
+expect rec_led 1
 expect lfo1_enabled 0
 midi B3 50 7F
 wait 30
@@ -728,6 +745,11 @@ tap SAVE
 expect save_page 1
 expect page_count 1
 expect patch_mode 0
+expect save_led 1
+expect fx_led 1
+expect lfo_led 1
+expect glo_led 1
+expect rec_led 1
 key 25 down 100 0
 wait 30
 key 25 up
@@ -756,5 +778,14 @@ wait 30
 key 25 up
 expect save_page 1
 expect patch_last_result 2
+tap HOME
+expect save_page 0
+tap SAVE
+expect save_page 1
+expect rec_led 1
+tap REC
+wait 30
+expect save_page 1
+expect randomize_count 2
 tap HOME
 expect save_page 0
