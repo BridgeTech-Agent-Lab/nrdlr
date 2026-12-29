@@ -27,8 +27,8 @@ The snapshot includes Foundation's versioned persistence schema, generic
 bounded slot backend, CRC validation, migration staging, and deferred write
 helpers. NRDLR connects those services to its product-owned patch payload and
 uses the Foundation SAVE renderer for its first user-facing save/recall page.
-Short SAVE opens that page. K1 selects SAVE, LOAD, or CLEAR; the first eight
-black keys select slots from left to right. SAVE or LOAD returns HOME after the
+Short SAVE opens that page. K1 selects SAVE, LOAD, or CLEAR; all eleven black
+keys select slots from left to right. SAVE or LOAD returns HOME after the
 selected operation, while CLEAR stays on the page. Empty slots blink and
 occupied slots glow solid. HOME remains the exit, PLAY remains transport, and
 FX, LFO, and GLO remain available as illuminated family navigation buttons.

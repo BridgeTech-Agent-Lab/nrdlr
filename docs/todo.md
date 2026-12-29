@@ -34,7 +34,7 @@ render timing is not a substitute for target-cycle measurements.
 
 ## Save inspiring random patches
 
-- [x] Pilot eight Foundation-backed patch slots with an explicit versioned
+- [x] Pilot eleven Foundation-backed patch slots with an explicit versioned
   payload. The saved state includes the seven main controls, parts, stereo
   width, all eight LFO controls, effect states and values, and MAIN output;
   transport, runtime phase, random seed/count, MIDI settings, and effect
@@ -43,7 +43,7 @@ render timing is not a substitute for target-cycle measurements.
   target storage API with deferred foreground writes; do not add an NRDLR-only
   raw storage format.
 - [x] Add the first user-facing SAVE family page. Short SAVE opens the compact
-  page; K1 selects SAVE, LOAD, or CLEAR, and the first eight black keys select
+  page; K1 selects SAVE, LOAD, or CLEAR, and all eleven black keys select
   slots from left to right. SAVE and LOAD return HOME; CLEAR stays on the page.
   Empty slots blink and occupied slots glow solid. HOME remains exit, PLAY
   remains transport, and FX/LFO/GLO remain family navigation buttons.

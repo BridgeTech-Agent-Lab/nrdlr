@@ -681,7 +681,7 @@ wait 300
 expect rec_led 0
 
 # SAVE opens the compact Foundation SAVE family. K1 selects SAVE, LOAD, or
-# CLEAR, and the first eight black keys select slots from left to right.
+# CLEAR, and all eleven black keys select slots from left to right.
 patch_reset
 turn SELECT 2
 turn PRESET 5
@@ -706,6 +706,17 @@ expect patch_last_result 2
 patch_load 0
 expect patch_last_result 0
 
+# The remaining black-key slots use the next three black keys and the same
+# persistence path as slots 0-7.
+patch_save 10
+expect patch_last_result 1
+patch_clear 10
+expect patch_last_result 2
+patch_load 10
+expect patch_last_result 0
+
+# The eleventh physical black key is the final F# position on the 27-key
+# F-to-G keybed and selects slot 10.
 patch_reset
 turn SELECT 2
 turn PRESET 5
@@ -717,11 +728,11 @@ tap SAVE
 expect save_page 1
 expect page_count 1
 expect patch_mode 0
-key 5 down 100 0
+key 25 down 100 0
 wait 30
-key 5 up
+key 25 up
 expect save_page 0
-expect patch_slot 2
+expect patch_slot 10
 expect patch_save_pending 1
 wait 600
 expect patch_save_pending 0
@@ -730,9 +741,9 @@ patch_reset
 tap SAVE
 turn K1 1
 expect patch_mode 1
-key 5 down 100 0
+key 25 down 100 0
 wait 30
-key 5 up
+key 25 up
 expect save_page 0
 expect patch_last_result 1
 expect field 2
@@ -740,9 +751,9 @@ expect parts 5
 tap SAVE
 turn K1 2
 expect patch_mode 2
-key 5 down 100 0
+key 25 down 100 0
 wait 30
-key 5 up
+key 25 up
 expect save_page 1
 expect patch_last_result 2
 tap HOME

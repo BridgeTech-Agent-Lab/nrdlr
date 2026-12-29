@@ -46,7 +46,7 @@ enum {
     NRDLR_LFO_COUNT = 8u,
 };
 enum {
-    NRDLR_PATCH_SLOT_COUNT = 8u,
+    NRDLR_PATCH_SLOT_COUNT = 11u,
     NRDLR_PATCH_VERSION = 1u,
     NRDLR_PATCH_SAVE_DELAY_FRAMES = 30u,
     NRDLR_PATCH_BLINK_HALF_MS = 400u,
@@ -181,7 +181,7 @@ static const FmControlDescriptor nrdlr_patch_mode_control = {
 };
 
 static const uint8_t nrdlr_patch_slot_keys[NRDLR_PATCH_SLOT_COUNT] = {
-    1u, 3u, 5u, 8u, 10u, 13u, 15u, 17u
+    1u, 3u, 5u, 8u, 10u, 13u, 15u, 17u, 20u, 22u, 25u
 };
 
 enum {
@@ -3104,9 +3104,20 @@ static int same_text(const char *a, const char *b)
 #ifdef PLAT_HOST
 static int nrdlr_patch_host_slot(const char *text, uint16_t *slot)
 {
-    if (!text || text[0] < '0' || text[0] > '7' || text[1] != 0)
+    uint16_t value = 0u;
+    uint32_t index = 0u;
+
+    if (!text || !text[0])
         return 0;
-    *slot = (uint16_t)(text[0] - '0');
+    while (text[index]) {
+        if (index >= 2u || text[index] < '0' || text[index] > '9')
+            return 0;
+        value = (uint16_t)(value * 10u + (uint16_t)(text[index] - '0'));
+        ++index;
+    }
+    if (value >= NRDLR_PATCH_SLOT_COUNT)
+        return 0;
+    *slot = value;
     return 1;
 }
 
