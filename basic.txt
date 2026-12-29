@@ -544,15 +544,16 @@ expect motion > 0
 expect spread > 0
 expect parts 5
 
-# Hold freezes parameter application, then HOME restores the defaults.
+# SAVE opens patch memory; HOME exits without changing the current patch.
 tap SAVE
-turn K1 4
-wait 100
-expect held 1
-tap SAVE
+expect save_page 1
 tap HOME
 wait 100
-expect held 0
+expect save_page 0
+expect field 2
+expect root > 4200
+expect parts 5
+patch_reset
 expect field 0
 expect root 4324
 expect parts 4
@@ -679,9 +680,8 @@ expect rec_led 1
 wait 300
 expect rec_led 0
 
-# SAVE's short press remains HOLD. Holding SAVE opens the one-page Foundation
-# SAVE family: K1 selects a slot, SAVE writes it, EDIT recalls it, and REC
-# clears it.
+# SAVE opens the compact Foundation SAVE family. K1 selects SAVE, LOAD, or
+# CLEAR, and the first eight black keys select slots from left to right.
 patch_reset
 turn SELECT 2
 turn PRESET 5
