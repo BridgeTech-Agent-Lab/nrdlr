@@ -7,7 +7,7 @@ import {
   ufwEntries,
 } from "./vendor/fm1-base/fm1pkg.js";
 
-const PACKAGE_URL = "./downloads/nrdlr-usb.fwsc";
+const PACKAGE_URL = "./downloads/nrdlr-${version}.fwsc";
 const EXPECTED_PRODUCT = "${package_identity}";
 const RELEASE_VERSION = "${version}";
 const EXPECTED_PACKAGE_BYTES = null;
@@ -84,7 +84,7 @@ async function loadReleasePackage() {
     await prepare(new Uint8Array(await response.arrayBuffer()), `NRDLR v${RELEASE_VERSION} package`);
   } catch (error) {
     resetDeviceState();
-    say("Choose nrdlr-usb.fwsc to load the verified release package.");
+    say(`Choose nrdlr-${RELEASE_VERSION}.fwsc to load the verified release package.`);
     log(`Automatic package load: ${error.message}`);
   }
 }

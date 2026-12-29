@@ -49,7 +49,8 @@ jobs:
           mkdir -p site/downloads
           release_version="${RELEASE_TAG#nrdlr-v}"
           test -n "$release_version"
-          release_package="nrdlr-${release_version}.fwsc"
+          versioned_package="nrdlr-${release_version}.fwsc"
+          release_package="$versioned_package"
           release_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}"
           if ! curl --fail --location --retry 3 "$release_url/$release_package" \
             --output "$RUNNER_TEMP/$release_package"; then
@@ -57,16 +58,16 @@ jobs:
             curl --fail --location --retry 3 "$release_url/$release_package" \
               --output "$RUNNER_TEMP/$release_package"
           fi
-          cp "$RUNNER_TEMP/$release_package" site/downloads/nrdlr-usb.fwsc
+          cp "$RUNNER_TEMP/$release_package" "site/downloads/$versioned_package"
           printf '%s\n' "$release_package" > "$RUNNER_TEMP/release-package-name"
           curl --fail --location --retry 3 "$release_url/SHA256SUMS" \
             --output "$RUNNER_TEMP/release-SHA256SUMS"
           release_package="$(cat "$RUNNER_TEMP/release-package-name")"
           expected_hash="$(awk -v package="$release_package" '$NF == package { print $1; exit }' "$RUNNER_TEMP/release-SHA256SUMS")"
           test -n "$expected_hash"
-          actual_hash="$(sha256sum site/downloads/nrdlr-usb.fwsc | awk '{print $1}')"
+          actual_hash="$(sha256sum "site/downloads/$versioned_package" | awk '{print $1}')"
           test "$actual_hash" = "$expected_hash"
-          printf '%s  downloads/nrdlr-usb.fwsc\n' "$actual_hash" > site/SHA256SUMS
+          printf '%s  downloads/%s\n' "$actual_hash" "$versioned_package" > site/SHA256SUMS
 
       - name: Assemble website payload
         shell: bash
@@ -125,7 +126,7 @@ jobs:
           Release: ${RELEASE_TAG}
 
           Deploy the contents of this directory at the website's /nrdlr/ path.
-          The package belongs at /nrdlr/downloads/nrdlr-usb.fwsc.
+          The package belongs at /nrdlr/downloads/nrdlr-${RELEASE_TAG#nrdlr-v}.fwsc.
           EOF
 
       - name: Validate website payload
@@ -134,15 +135,17 @@ jobs:
           set -euo pipefail
           test -s site/install.html
           test -s site/web/nrdlr-installer.js
-          test -s site/downloads/nrdlr-usb.fwsc
+          release_version="${RELEASE_TAG#nrdlr-v}"
+          versioned_package="nrdlr-${release_version}.fwsc"
+          test -s "site/downloads/$versioned_package"
           test -s site/SHA256SUMS
           for file in fm1ota.js fm1pkg.js fm1ports.js; do
             test -s "site/web/vendor/fm1-base/$file"
             node --check "site/web/vendor/fm1-base/$file"
           done
           node --check site/web/nrdlr-installer.js
-          grep -Fq 'data-package-url="./downloads/nrdlr-usb.fwsc"' site/install.html
-          grep -Fq 'const PACKAGE_URL = "./downloads/nrdlr-usb.fwsc";' site/web/nrdlr-installer.js
+          grep -Fq "data-package-url=\"./downloads/$versioned_package\"" site/install.html
+          grep -Fq "const PACKAGE_URL = \"./downloads/$versioned_package\";" site/web/nrdlr-installer.js
           grep -Fq "const EXPECTED_PRODUCT = \"$PACKAGE_IDENTITY\";" site/web/nrdlr-installer.js
           grep -Fq 'confirm VERSION: ${RELEASE_VERSION} on the splash screen' site/web/nrdlr-installer.js
           grep -Fq "nrdlr-v${RELEASE_TAG#nrdlr-v}/nrdlr-${RELEASE_TAG#nrdlr-v}.fwsc" site/install.html

@@ -63,12 +63,40 @@ fi
 test -s "$payload_dir/install.html"
 test -s "$payload_dir/SHA256SUMS"
 
-package_path="$(find "$payload_dir/downloads" -maxdepth 1 -type f -name '*.fwsc' -print -quit)"
+package_paths=("$payload_dir"/downloads/*.fwsc)
 installer_path="$(find "$payload_dir/web" -maxdepth 1 -type f -name '*-installer.js' -print -quit)"
-test -n "$package_path"
+test "${#package_paths[@]}" -eq 1
+package_path="${package_paths[0]}"
 test -s "$package_path"
 test -n "$installer_path"
 test -s "$installer_path"
+
+package_name="$(basename "$package_path")"
+installer_name="$(basename "$installer_path")"
+case "$installer_name" in
+    *-installer.js) product_slug="${installer_name%-installer.js}" ;;
+    *)
+        echo "installer filename must end in -installer.js: $installer_name" >&2
+        exit 1
+        ;;
+esac
+release_version_count="$(grep -Ec '^const RELEASE_VERSION = \"[^\"]+\";$' \
+    "$installer_path")"
+test "$release_version_count" -eq 1
+release_version="$(sed -n \
+    's/^const RELEASE_VERSION = "\([^"]*\)";$/\1/p' \
+    "$installer_path")"
+test -n "$release_version"
+if [[ ! "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.+][0-9A-Za-z.-]+)?$ ]]; then
+    echo "installer RELEASE_VERSION is not a release version: $release_version" >&2
+    exit 1
+fi
+expected_package_name="${product_slug}-${release_version}.fwsc"
+if [[ "$package_name" != "$expected_package_name" ]]; then
+    echo "package must be release-versioned as $expected_package_name: $package_name" >&2
+    echo "mutable or mismatched package names are not deployable" >&2
+    exit 1
+fi
 
 if command -v sha256sum >/dev/null 2>&1; then
     (cd "$payload_dir" && sha256sum -c SHA256SUMS)
