@@ -1801,7 +1801,7 @@ static void drain_encoders(void)
             if (role == EN_K1 && delta)
                 voice.patch_save_mode = (uint8_t)fm_control_clamp(
                     &nrdlr_patch_mode_control,
-                    (int32_t)voice.patch_save_mode + delta);
+                    (int32_t)voice.patch_save_mode - delta);
         }
         return;
     }

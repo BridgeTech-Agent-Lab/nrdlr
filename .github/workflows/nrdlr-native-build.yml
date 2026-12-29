@@ -458,6 +458,7 @@ jobs:
           grep -Fq 'draw_save_page' nrdlr/app.c
           grep -Fq 'draw_save_selector' nrdlr/app.c
           grep -Fq 'pointer_x' nrdlr/app.c
+          grep -Fq 'voice.patch_save_mode - delta' nrdlr/app.c
           grep -Fq 'NRDLR_PAGE_SAVE' nrdlr/app.c
           grep -Fq 'NRDLR_PATCH_MODE_CLEAR' nrdlr/app.c
           grep -Fq '#include "framework/page.h"' nrdlr/app.c

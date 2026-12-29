@@ -761,7 +761,7 @@ expect patch_save_pending 0
 expect patch_last_result 1
 patch_reset
 tap SAVE
-turn K1 1
+turn K1 -1
 expect patch_mode 1
 key 25 down 100 0
 wait 30
@@ -771,7 +771,7 @@ expect patch_last_result 1
 expect field 2
 expect parts 5
 tap SAVE
-turn K1 2
+turn K1 -2
 expect patch_mode 2
 key 25 down 100 0
 wait 30
