@@ -456,10 +456,10 @@ jobs:
           grep -Fq 'lfo_page' nrdlr/app.c
           grep -Fq 'draw_lfo_page' nrdlr/app.c
           grep -Fq 'draw_save_page' nrdlr/app.c
-          grep -Fq 'fm_standard_render_save' nrdlr/app.c
-          grep -Fq '.compact = 1u' nrdlr/app.c
+          grep -Fq 'draw_save_selector' nrdlr/app.c
+          grep -Fq 'pointer_x' nrdlr/app.c
           grep -Fq 'NRDLR_PAGE_SAVE' nrdlr/app.c
-          grep -Fq 'nrdlr_patch_mode_label' nrdlr/app.c
+          grep -Fq 'NRDLR_PATCH_MODE_CLEAR' nrdlr/app.c
           grep -Fq '#include "framework/page.h"' nrdlr/app.c
           grep -Fq '#include "framework/render.h"' nrdlr/app.c
           grep -Fq 'FmPageDescriptor nrdlr_pages[]' nrdlr/app.c

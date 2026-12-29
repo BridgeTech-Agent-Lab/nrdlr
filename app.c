@@ -1401,18 +1401,6 @@ static void nrdlr_patch_drain_save(void)
     voice.patch_save_pending = 0u;
 }
 
-static const char *nrdlr_patch_mode_label(void)
-{
-    switch (voice.patch_save_mode) {
-    case NRDLR_PATCH_MODE_LOAD:
-        return "LOAD";
-    case NRDLR_PATCH_MODE_CLEAR:
-        return "CLEAR";
-    default:
-        return "SAVE";
-    }
-}
-
 static void nrdlr_patch_key_action(uint8_t slot)
 {
     if (slot >= NRDLR_PATCH_SLOT_COUNT)
@@ -2755,19 +2743,53 @@ static void draw_fx_page(void)
     fm_standard_render_fx(&nrdlr_render_ops, &model);
 }
 
+static void draw_save_selector(void)
+{
+    static const uint8_t knob_widths[] = {
+        18u, 27u, 34u, 40u, 44u, 47u, 49u, 50u,
+        49u, 47u, 44u, 40u, 34u, 27u, 18u
+    };
+    static const uint8_t cap_widths[] = {
+        13u, 21u, 27u, 32u, 35u, 38u, 39u, 40u,
+        39u, 38u, 35u, 32u, 27u, 21u, 13u
+    };
+    static const int32_t pointer_x[] = {46, 120, 194};
+    static const int32_t label_x[] = {28, 100, 168};
+    static const char *const labels[] = {"SAVE", "LOAD", "CLEAR"};
+    const int32_t center_x = 120;
+    const int32_t center_y = 92;
+    uint32_t mode = voice.patch_save_mode < 3u
+        ? voice.patch_save_mode : NRDLR_PATCH_MODE_SAVE;
+
+    /* A compact pixel-built knob keeps this page product-owned while the
+     * persistence and slot behavior remain shared-service based. */
+    for (uint32_t row = 0u; row < sizeof knob_widths; ++row) {
+        int32_t y = center_y - 35 + (int32_t)row * 5;
+        int32_t width = knob_widths[row];
+        cv_rect(center_x - width, y, width * 2, 5, NRDLR_GRID_COLOR);
+    }
+    for (uint32_t row = 0u; row < sizeof cap_widths; ++row) {
+        int32_t y = center_y - 35 + (int32_t)row * 5;
+        int32_t width = cap_widths[row];
+        cv_rect(center_x - width, y, width * 2, 5, NRDLR_AXIS_COLOR);
+    }
+    draw_nr_segment(center_x, center_y, pointer_x[mode], 150,
+                    NRDLR_LIME_COLOR);
+    cv_rect(center_x - 3, center_y - 3, 7, 7, NRDLR_LIME_COLOR);
+
+    for (uint32_t index = 0u; index < 3u; ++index)
+        cv_text(label_x[index], 174, &FONT_B, labels[index],
+                index == mode ? NRDLR_LIME_COLOR : NRDLR_LABEL_COLOR);
+    cv_blit(0, 0);
+}
+
 static void draw_save_page(void)
 {
-    char page_number[8], page_count[8];
-    FmStandardFamilyRenderModel model = {
-        .heading = "PATCH MEMORY",
-        .status = nrdlr_patch_mode_label(),
-        .page_number = page_number,
-        .page_count = page_count,
-        .compact = 1u
-    };
-
-    nrdlr_page_strings(page_number, page_count);
-    fm_standard_render_save(&nrdlr_render_ops, &model);
+    cv_begin(FM_DISPLAY_WIDTH, FM_DISPLAY_HEIGHT, C_BLACK);
+    cv_text(8, 10, &FONT_B, "SAVE", NRDLR_LIME_COLOR);
+    cv_text(176, 10, &FONT_XS, "HOME EXIT", NRDLR_LABEL_COLOR);
+    cv_text(8, 44, &FONT_XS, "PATCH MEMORY", NRDLR_LABEL_COLOR);
+    draw_save_selector();
 }
 
 static void draw_credits_page(void)

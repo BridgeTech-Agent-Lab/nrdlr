@@ -20,13 +20,15 @@ correction or capability.
 NRDLR uses the shared calibration, control, credits, display, encoder, FX,
 gesture, LED, MIDI, note, page, renderer, and phase/mode-extended LFO
 services. The product workflow runs the corresponding framework tests and host
-smoke tests. The Foundation renderer snapshot now includes the standard family
-renderer API (`EDIT`, `ENV`, `SAVE`, `REC`, and `SEQ`); NRDLR uses that API for
-its SAVE page rather than adding a product-local layout.
+smoke tests. The Foundation renderer snapshot includes the standard family
+renderer API (`EDIT`, `ENV`, `SAVE`, `REC`, and `SEQ`). NRDLR uses the shared
+family renderers where their layouts fit; its SAVE page is an approved
+product-local exception because the page is intentionally a single large
+three-way selector graphic rather than a standard control grid.
 The snapshot includes Foundation's versioned persistence schema, generic
 bounded slot backend, CRC validation, migration staging, and deferred write
 helpers. NRDLR connects those services to its product-owned patch payload and
-uses the Foundation SAVE renderer for its first user-facing save/recall page.
+uses its custom SAVE renderer for the first user-facing save/recall page.
 Short SAVE opens that page. K1 selects SAVE, LOAD, or CLEAR; all eleven black
 keys select slots from left to right. SAVE or LOAD returns HOME after the
 selected operation, while CLEAR stays on the page. Empty slots blink and
