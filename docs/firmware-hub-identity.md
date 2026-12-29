@@ -3,7 +3,7 @@
 NRDLR uses the project prefix `FM-1_8312`. Development builds report
 `FM-1_831200`. Release builds use the compact version encoding
 `FM-1_8312MmPP`: one digit for major, one for minor, and two digits for the
-patch. For example, v1.0.6 reports `FM-1_83121006`.
+patch. For example, v1.0.8 reports `FM-1_83121008`.
 
 The compact form keeps the identity within Firmware Hub's documented
 three-to-eight-digit limit after `FM-1_` while preserving the release version

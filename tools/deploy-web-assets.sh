@@ -13,7 +13,6 @@ Deploys the release-owned web payload:
   downloads/    firmware package
   web/          installer and vendor JavaScript
   SHA256SUMS    package checksum
-
 Other website files, such as a separate manual page, are left untouched.
 EOF
 }

@@ -9,7 +9,7 @@ on:
       release_tag:
         description: "NRDLR release tag whose firmware package should be deployed"
         required: true
-        default: nrdlr-v1.0.3
+        default: nrdlr-v1.0.8
       template_ref:
         description: "Branch or ref containing the website templates"
         required: true
