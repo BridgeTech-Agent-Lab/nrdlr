@@ -47,6 +47,17 @@ acceptance target is to keep the worst-case callback below roughly 70–80% of i
 deadline, leaving room for interrupts, MIDI, display activity, and timing
 variation.
 
+## Captured diagnostic baseline
+
+An opt-in target-measurement build of commit `71ca0d3` (device build ID
+`g71ca0d34`) captured the following short stress-test baseline: `maxus` reached
+5757 microseconds, `late` reached 5, and crashes remained at 0. Reported peak
+stack values were 21824 bytes for main and 7372 bytes for IRQ. Because the
+nominal audio deadline is 5333 microseconds, this is evidence of limited target
+headroom rather than a formal performance pass. The diagnostic build and its
+stats are not release artifacts; repeat the full matrix above before claiming
+formal headroom.
+
 ## Display budget
 
 Measure one `app_frame` with the animated field display active, including the

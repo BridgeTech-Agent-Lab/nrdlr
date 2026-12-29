@@ -99,7 +99,7 @@
           <tr><td>OCT− / OCT+</td><td>Parts</td><td>Decrease or increase active parts, 1–8</td></tr>
           <tr><td>PLAY/STOP</td><td>Transport</td><td>Start or stop the latched drone</td></tr>
           <tr><td>SAVE</td><td>Patch memory</td><td>Short press opens SAVE. Turn K1 to SAVE, LOAD, or CLEAR, then press one of the eleven black keys to choose a slot</td></tr>
-          <tr><td>REC</td><td>Randomize</td><td>Generate a new patch within the declared ranges, including FX and LFO settings. Each LFO has a 10% chance of starting enabled.</td></tr>
+          <tr><td>REC</td><td>Randomize</td><td>Generate a new patch within the declared ranges, including FX and LFO settings. Generated patches are limited to five parts, two enabled LFOs, and one active effect; each LFO has a 10% chance of starting enabled.</td></tr>
           <tr><td>HOME</td><td>Reset</td><td>Reset main parameters when no page is open</td></tr>
           <tr><td>Long PLAY/STOP</td><td>Panic</td><td>Stops transport, clears MIDI note state, and resets phases</td></tr>
         </tbody>
@@ -279,9 +279,11 @@
       <p>
         Press REC to generate a complete random patch. Main controls, parts,
         stereo width, MAIN trim, FX parameters and bypass states, and all LFO
-        settings are selected within their declared ranges. Each LFO has a
-        10% chance of starting enabled. Transport and MIDI channel selection
-        are unchanged, and REC briefly confirms the action with its red LED.
+        settings are selected within their declared ranges. Generated patches
+        are limited to five parts, two enabled LFOs, and one active effect at
+        a time. Each LFO has a 10% chance of starting enabled, subject to that
+        limit. Transport and MIDI channel selection are unchanged, and REC
+        briefly confirms the action with its red LED.
         The generated patch is held in the current session. Press SAVE to open
         the patch memory screen. The large selector shows K1's SAVE, LOAD, or
         CLEAR mode; all eleven black keys select slots from left to right.

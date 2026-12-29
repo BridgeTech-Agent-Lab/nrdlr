@@ -68,5 +68,7 @@ MIDI/LFO routing remain local to NRDLR.
 The moving mathematical field, drone gate policy, eight LFO destinations,
 stereo-width path, MIDI CC map, REC patch randomizer, display HUD, and
 product-specific splash and credits assets are NRDLR-owned behavior. REC
-randomizes only declared product ranges; it leaves transport and MIDI channel
-selection unchanged, and gives each LFO an independent 10% enable chance.
+randomizes only declared product ranges; generated patches are limited to five
+parts, two enabled LFOs, and one active FX slot. It leaves transport and MIDI
+channel selection unchanged, and gives each LFO an independent 10% enable
+chance subject to the enabled-LFO limit.
