@@ -30,9 +30,12 @@
 enum {
     NRDLR_SAMPLE_RATE = 44100u,
     NRDLR_PART_LIMIT = 8u,
+    NRDLR_RANDOM_PART_LIMIT = 5u,
     NRDLR_STEREO_PART_LIMIT = 7u,
     NRDLR_PLAY_HOLD_FRAMES = 90u,
     NRDLR_CONTROL_COUNT = 7u,
+    NRDLR_RANDOM_LFO_LIMIT = 2u,
+    NRDLR_RANDOM_FX_LIMIT = 1u,
 };
 enum {
     NRDLR_LFO_FIELD = 0u,
@@ -924,13 +927,14 @@ static void reset_library_effects(void);
 static void randomize_patch(void)
 {
     uint8_t enabled_lfos = 0u;
+    uint8_t enabled_fx = 0u;
 
     for (uint32_t role = 0u; role < NRDLR_CONTROL_COUNT; ++role) {
         const FmControlDescriptor *control = &nrdlr_controls[role];
         voice.encoder_values[role] = nrdlr_random_range(
             control->minimum, control->maximum);
     }
-    voice.parts = (uint8_t)nrdlr_random_range(1, NRDLR_PART_LIMIT);
+    voice.parts = (uint8_t)nrdlr_random_range(1, NRDLR_RANDOM_PART_LIMIT);
     voice.stereo_width = (uint8_t)nrdlr_random_range(
         nrdlr_stereo_width_control.minimum,
         nrdlr_stereo_width_control.maximum);
@@ -950,7 +954,8 @@ static void randomize_patch(void)
             FM_LFO_SINE, FM_LFO_SQUARE);
         control->unipolar = (uint8_t)nrdlr_random_range(0, 1);
         control->retrigger_on_note = 0u;
-        control->enabled = nrdlr_random_next() % 10u == 0u;
+        control->enabled = (uint8_t)(nrdlr_random_next() % 10u == 0u
+            && enabled_lfos < NRDLR_RANDOM_LFO_LIMIT);
         if (control->enabled)
             ++enabled_lfos;
         fm_lfo_control_apply(control, lfo);
@@ -962,7 +967,10 @@ static void randomize_patch(void)
         FmFxInstance *instance = &voice.fx.effects[slot];
         const FmFxDescriptor *descriptor = instance->descriptor;
 
-        instance->enabled = (uint8_t)(nrdlr_random_next() & 1u);
+        instance->enabled = (uint8_t)((nrdlr_random_next() & 1u) != 0u
+            && enabled_fx < NRDLR_RANDOM_FX_LIMIT);
+        if (instance->enabled)
+            ++enabled_fx;
         for (uint32_t parameter = 0u;
              parameter < descriptor->parameter_count; ++parameter) {
             const FmControlDescriptor *control =
@@ -3265,6 +3273,12 @@ int app_expect(const char *what, int *got)
         *got = voice.randomize_count;
     else if (same_text(what, "randomized_lfo_count"))
         *got = voice.randomized_lfo_count;
+    else if (same_text(what, "active_fx_count")) {
+        *got = 0;
+        for (uint32_t index = 0u; index < voice.fx.effect_count; ++index)
+            if (voice.fx.effects[index].enabled)
+                ++*got;
+    }
     else if (same_text(what, "patch_save_pending"))
         *got = voice.patch_save_pending;
     else if (same_text(what, "patch_last_result"))

@@ -80,7 +80,8 @@ The FM-1 LFO pages additionally expose phase and the eight combinations of
 invert, reset, and sync through PRESET and ALGORITHM. These controls are
 product-local and do not currently have MIDI CC assignments. REC randomizes
 the complete LFO control state and gives each slot a 10% chance of starting
-enabled; this does not alter the CC map.
+enabled, while limiting generated patches to two enabled LFOs; this does not
+alter the CC map.
 
 LFO 8 modulates the Bit Crusher's RATE control, not its MIX control. It has an
 audible effect only while the Bit Crusher is selected and enabled on the FX

@@ -25,7 +25,8 @@ instrument respond.
 All eight LFOs start OFF. Each LFO has its own rate, depth, waveform, delay,
 phase, and invert/reset/sync mode, so the player can add motion gradually and
 keep the base sound under control. REC can also generate a complete random
-patch; each LFO has a 10% chance of starting enabled.
+patch; generated patches are limited to five parts, two enabled LFOs, and one
+active effect at a time.
 
 ## Start exploring
 
@@ -67,9 +68,10 @@ notes provide gate sources rather than pitch.
 
 Press REC to generate a new patch within the declared ranges. This changes
 the mathematical-field controls, active parts, stereo width, MAIN trim, FX
-parameters and bypass states, and all LFO settings. It does not change the
-transport state or MIDI channel. REC briefly confirms the action with its red
-LED. Press SAVE to open patch memory. Turn K1 to SAVE, LOAD, or CLEAR, then
+parameters and bypass states, and all LFO settings. Generated patches are
+limited to five parts, two enabled LFOs, and one active effect at a time. It
+does not change the transport state or MIDI channel. REC briefly confirms the
+action with its red LED. Press SAVE to open patch memory. Turn K1 to SAVE, LOAD, or CLEAR, then
 press one of the eleven black keys to choose a slot. SAVE and LOAD
 return to the main screen; CLEAR stays in patch memory. Empty slots blink and
 occupied slots glow solid.
