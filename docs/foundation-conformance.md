@@ -7,7 +7,7 @@ correction or capability.
 ## Foundation snapshot
 
 - Source: `https://github.com/BridgeTech-Agent-Lab/foundation`
-- Commit: `d5e1e297d5f4f0d408db932b1a402c798c3b687b`
+- Commit: `5dfba454f7e9bdca78412e7b44bf33c5d8a0c8f6`
 - Adopted correction: phase, invert, reset, and lock/sync controls are now
   available through the shared LFO contract.
 - Adopted service: the shared `FmMainOutput` trim provides a conservative
@@ -27,9 +27,11 @@ The snapshot includes Foundation's versioned persistence schema, generic
 bounded slot backend, CRC validation, migration staging, and deferred write
 helpers. NRDLR connects those services to its product-owned patch payload and
 uses the Foundation SAVE renderer for its first user-facing save/recall page.
-Holding SAVE opens that page; K1 selects a slot, short SAVE writes it, short
-EDIT recalls it, and short REC clears it. A short SAVE outside the page retains
-NRDLR's existing HOLD behavior.
+Short SAVE opens that page. K1 selects SAVE, LOAD, or CLEAR; the first eight
+black keys select slots from left to right. SAVE or LOAD returns HOME after the
+selected operation, while CLEAR stays on the page. Empty slots blink and
+occupied slots glow solid. HOME remains the exit, PLAY remains transport, and
+FX, LFO, and GLO remain available as illuminated family navigation buttons.
 Each NRDLR LFO page now follows the Foundation control order: K1/K2/K3/K4
 edit rate, depth, waveform, and delay; PRESETS edits phase; and ALGORITHM
 selects the eight invert/reset/sync mode combinations.

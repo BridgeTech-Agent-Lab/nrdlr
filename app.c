@@ -49,6 +49,7 @@ enum {
     NRDLR_PATCH_SLOT_COUNT = 8u,
     NRDLR_PATCH_VERSION = 1u,
     NRDLR_PATCH_SAVE_DELAY_FRAMES = 30u,
+    NRDLR_PATCH_BLINK_HALF_MS = 400u,
     NRDLR_PATCH_MAGIC = 0x4E524450u, /* "NRDP" */
     NRDLR_PATCH_EFFECT_COUNT = 3u,
     NRDLR_PATCH_LFO_BYTES = 10u,
@@ -65,6 +66,11 @@ enum {
     NRDLR_PATCH_STATUS_SAVING,
     NRDLR_PATCH_STATUS_SAVED,
     NRDLR_PATCH_STATUS_LOADED
+};
+enum {
+    NRDLR_PATCH_MODE_SAVE,
+    NRDLR_PATCH_MODE_LOAD,
+    NRDLR_PATCH_MODE_CLEAR
 };
 
 /* The browser reference uses a dark green-gray instrument palette. Native
@@ -142,7 +148,9 @@ typedef struct {
     uint8_t patch_record_buffer[NRDLR_PATCH_RECORD_BYTES];
     uint8_t patch_payload[NRDLR_PATCH_PAYLOAD_BYTES];
     uint8_t patch_save_slot;
+    uint8_t patch_save_mode;
     uint8_t patch_save_pending;
+    uint8_t patch_slot_present[NRDLR_PATCH_SLOT_COUNT];
     uint8_t patch_status;
     int patch_last_result;
     FoundationLibraryBitCrusher bitcrusher;
@@ -166,6 +174,14 @@ static const FmControlDescriptor nrdlr_controls[NRDLR_CONTROL_COUNT] = {
 
 static const FmControlDescriptor nrdlr_stereo_width_control = {
     502u, "WIDTH", "width", 0, 127, 0, FM_CONTROL_EDITABLE
+};
+
+static const FmControlDescriptor nrdlr_patch_mode_control = {
+    503u, "MODE", "mode", 0, 2, 0, FM_CONTROL_EDITABLE
+};
+
+static const uint8_t nrdlr_patch_slot_keys[NRDLR_PATCH_SLOT_COUNT] = {
+    1u, 3u, 5u, 8u, 10u, 13u, 15u, 17u
 };
 
 enum {
@@ -1338,7 +1354,24 @@ static FmPersistenceLoadResult nrdlr_patch_load_slot(uint16_t slot)
     if (result == FM_PERSISTENCE_CURRENT || result == FM_PERSISTENCE_MIGRATED)
         if (!nrdlr_patch_decode(voice.patch_payload, payload_bytes))
             result = FM_PERSISTENCE_REJECTED;
+    if (slot < NRDLR_PATCH_SLOT_COUNT)
+        voice.patch_slot_present[slot] = result == FM_PERSISTENCE_CURRENT
+            || result == FM_PERSISTENCE_MIGRATED;
     return result;
+}
+
+static uint8_t nrdlr_patch_slot_present(uint16_t slot)
+{
+    uint16_t payload_bytes = 0u;
+    FmPersistenceLoadResult result;
+
+    if (slot >= NRDLR_PATCH_SLOT_COUNT)
+        return 0u;
+    result = fm_persistence_store_load(
+        &voice.persistence, slot, voice.patch_payload,
+        sizeof voice.patch_payload, &payload_bytes);
+    return result == FM_PERSISTENCE_CURRENT
+        || result == FM_PERSISTENCE_MIGRATED;
 }
 
 static void nrdlr_patch_request_save(uint16_t slot)
@@ -1363,20 +1396,44 @@ static void nrdlr_patch_drain_save(void)
     voice.patch_last_result = result;
     voice.patch_status = result == FM_PERSISTENCE_STORE_SAVED
         ? NRDLR_PATCH_STATUS_SAVED : NRDLR_PATCH_STATUS_EMPTY;
+    voice.patch_slot_present[voice.patch_save_slot] =
+        result == FM_PERSISTENCE_STORE_SAVED;
     voice.patch_save_pending = 0u;
 }
 
-static const char *nrdlr_patch_status(void)
+static const char *nrdlr_patch_mode_label(void)
 {
-    switch (voice.patch_status) {
-    case NRDLR_PATCH_STATUS_SAVING:
-        return "SAVING";
-    case NRDLR_PATCH_STATUS_SAVED:
-        return "SAVED";
-    case NRDLR_PATCH_STATUS_LOADED:
-        return "LOADED";
+    switch (voice.patch_save_mode) {
+    case NRDLR_PATCH_MODE_LOAD:
+        return "LOAD";
+    case NRDLR_PATCH_MODE_CLEAR:
+        return "CLEAR";
     default:
-        return "EMPTY";
+        return "SAVE";
+    }
+}
+
+static void nrdlr_patch_key_action(uint8_t slot)
+{
+    if (slot >= NRDLR_PATCH_SLOT_COUNT)
+        return;
+    voice.patch_save_slot = slot;
+    if (voice.patch_save_mode == NRDLR_PATCH_MODE_SAVE) {
+        nrdlr_patch_request_save(slot);
+        nrdlr_page_exit();
+    } else if (voice.patch_save_mode == NRDLR_PATCH_MODE_LOAD) {
+        voice.patch_last_result = nrdlr_patch_load_slot(slot);
+        voice.patch_status = voice.patch_last_result == FM_PERSISTENCE_CURRENT
+            || voice.patch_last_result == FM_PERSISTENCE_MIGRATED
+            ? NRDLR_PATCH_STATUS_LOADED : NRDLR_PATCH_STATUS_EMPTY;
+        nrdlr_page_exit();
+    } else {
+        voice.patch_save_pending = 0u;
+        fm_persistence_init(&voice.persistence.deferred);
+        voice.patch_last_result = fm_persistence_store_clear(
+            &voice.persistence, slot);
+        voice.patch_status = NRDLR_PATCH_STATUS_EMPTY;
+        voice.patch_slot_present[slot] = 0u;
     }
 }
 
@@ -1596,6 +1653,16 @@ static void drain_touch(void)
     uint32_t previous = voice.touch_keys;
     uint32_t current = touch_keys();
     voice.touch_keys = current;
+    if (voice.save_page) {
+        uint32_t pressed = current & ~previous;
+
+        for (uint32_t slot = 0u; slot < NRDLR_PATCH_SLOT_COUNT; ++slot)
+            if (pressed & (1u << nrdlr_patch_slot_keys[slot])) {
+                nrdlr_patch_key_action((uint8_t)slot);
+                break;
+            }
+        return;
+    }
     if (!voice.running && (current & ~previous)) {
         voice.running = 1u;
         voice.keybed_momentary = 1u;
@@ -1625,7 +1692,7 @@ static void drain_buttons(void)
         return;
     }
     if (!voice.credits_page && !voice.save_page
-        && (events.long_press & (1u << B_SAVE))) {
+        && ((events.short_press | events.long_press) & (1u << B_SAVE))) {
         nrdlr_page_activate(NRDLR_PAGE_SAVE);
         return;
     }
@@ -1642,21 +1709,7 @@ static void drain_buttons(void)
             voice.credits_page = 1u;
         } else if (events.short_press & (1u << B_HOME))
             nrdlr_page_exit();
-        else if (events.short_press & (1u << B_SAVE))
-            nrdlr_patch_request_save(voice.patch_save_slot);
-        else if (events.short_press & (1u << B_EDIT)) {
-            voice.patch_last_result = nrdlr_patch_load_slot(
-                voice.patch_save_slot);
-            voice.patch_status = voice.patch_last_result == FM_PERSISTENCE_CURRENT
-                || voice.patch_last_result == FM_PERSISTENCE_MIGRATED
-                ? NRDLR_PATCH_STATUS_LOADED : NRDLR_PATCH_STATUS_EMPTY;
-        }
-        else if (events.short_press & (1u << B_REC)) {
-            voice.patch_save_pending = 0u;
-            voice.patch_last_result = fm_persistence_store_clear(
-                &voice.persistence, voice.patch_save_slot);
-            voice.patch_status = NRDLR_PATCH_STATUS_EMPTY;
-        } else if (events.short_press & (1u << B_PLAY))
+        else if (events.short_press & (1u << B_PLAY))
             transport_toggle_latched();
         else if (events.pressed & (1u << B_GLO))
             nrdlr_page_select(B_GLO);
@@ -1740,8 +1793,6 @@ static void drain_buttons(void)
     }
     if (events.short_press & (1u << B_PLAY))
         transport_toggle_latched();
-    if (events.short_press & (1u << B_SAVE))
-        voice.held = !voice.held;
     if (events.short_press & (1u << B_HOME))
         reset_parameters();
     if (!voice.developer_ui && (events.long_press & (1u << B_EDIT))) {
@@ -1759,14 +1810,10 @@ static void drain_encoders(void)
         for (uint32_t role = EN_SELECT; role <= EN_K4; ++role) {
             int32_t delta = fm_encoder_accelerated_delta(
                 &voice.acceleration[role], plat_enc((int)role));
-            if (role == EN_K1 && delta) {
-                int32_t slot = (int32_t)voice.patch_save_slot + delta;
-                if (slot < 0)
-                    slot = 0;
-                if (slot >= NRDLR_PATCH_SLOT_COUNT)
-                    slot = NRDLR_PATCH_SLOT_COUNT - 1u;
-                voice.patch_save_slot = (uint8_t)slot;
-            }
+            if (role == EN_K1 && delta)
+                voice.patch_save_mode = (uint8_t)fm_control_clamp(
+                    &nrdlr_patch_mode_control,
+                    (int32_t)voice.patch_save_mode + delta);
         }
         return;
     }
@@ -1904,6 +1951,8 @@ static void update_lights(void)
     uint32_t key = (triangle * NKEYS) >> 16;
     uint32_t midi_keys = key < NKEYS ? 1u << key : 1u << (NKEYS - 1u);
     uint32_t bright_buttons = voice.gestures.previous & all_buttons;
+    uint32_t bright_keys = midi_keys;
+    uint32_t dim_keys = all_keys & ~bright_keys;
 
     if (voice.fx.active) {
         bright_buttons |= 1u << B_FX;
@@ -1926,6 +1975,13 @@ static void update_lights(void)
     if (voice.save_page) {
         bright_buttons |= 1u << B_SAVE;
         bright_buttons |= 1u << B_HOME;
+        bright_buttons |= 1u << B_FX;
+        bright_buttons |= 1u << B_LFO;
+        bright_buttons |= 1u << B_GLO;
+    } else if (!voice.credits_page && !voice.developer_ui
+               && !voice.midi_page && !voice.lfo_page
+               && !voice.fx.active) {
+        bright_buttons |= 1u << B_SAVE;
     }
     if (voice.developer_ui) {
         bright_buttons |= 1u << B_EDIT;
@@ -1943,13 +1999,24 @@ static void update_lights(void)
 
     voice.leds.bright_buttons = bright_buttons;
     voice.leds.dim_buttons = all_buttons & ~(bright_buttons & all_buttons);
-    voice.leds.bright_keys = midi_keys;
-    voice.leds.dim_keys = all_keys & ~midi_keys;
+    if (voice.save_page) {
+        bright_keys = 0u;
+        dim_keys = 0u;
+        for (uint32_t slot = 0u; slot < NRDLR_PATCH_SLOT_COUNT; ++slot) {
+            uint32_t slot_bit = 1u << nrdlr_patch_slot_keys[slot];
+
+            if (voice.patch_slot_present[slot]
+                || ((plat_ms() / NRDLR_PATCH_BLINK_HALF_MS) & 1u))
+                bright_keys |= slot_bit;
+        }
+    }
+    voice.leds.bright_keys = bright_keys;
+    voice.leds.dim_keys = dim_keys;
     voice.leds.physical_keys = 0u;
-    voice.leds.midi_keys = midi_keys;
+    voice.leds.midi_keys = bright_keys;
     voice.leds.enabled = 1u;
-    plat_lights(bright_buttons, midi_keys, voice.leds.dim_buttons,
-                voice.leds.dim_keys, voice.leds.enabled);
+    plat_lights(bright_buttons, bright_keys, voice.leds.dim_buttons,
+                dim_keys, voice.leds.enabled);
 }
 
 void app_init(void)
@@ -1987,6 +2054,8 @@ void app_init(void)
         fm_fx_shell_register(&voice.fx, &nrdlr_fx_descriptors[index]);
     voice.patch_last_result = FM_PERSISTENCE_REJECTED;
     if (nrdlr_patch_store_init()) {
+        for (uint32_t slot = 0u; slot < NRDLR_PATCH_SLOT_COUNT; ++slot)
+            voice.patch_slot_present[slot] = nrdlr_patch_slot_present(slot);
         voice.patch_last_result = nrdlr_patch_load_slot(0u);
         if (voice.patch_last_result == FM_PERSISTENCE_CURRENT
             || voice.patch_last_result == FM_PERSISTENCE_MIGRATED)
@@ -2671,19 +2740,15 @@ static void draw_fx_page(void)
 
 static void draw_save_page(void)
 {
-    char slot[8], page_number[8], page_count[8];
+    char page_number[8], page_count[8];
     FmStandardFamilyRenderModel model = {
         .heading = "PATCH MEMORY",
-        .status = nrdlr_patch_status(),
-        .control_names = {"SLOT", "SAVE", "LOAD", "CLEAR"},
-        .control_values = {slot, "WRITE", "RECALL", "ERASE"},
-        .instruction = "K1 SLOT 0-7",
-        .footer = "SAVE WRITE  EDIT LOAD  REC CLEAR",
+        .status = nrdlr_patch_mode_label(),
         .page_number = page_number,
-        .page_count = page_count
+        .page_count = page_count,
+        .compact = 1u
     };
 
-    int_text(voice.patch_save_slot, slot);
     nrdlr_page_strings(page_number, page_count);
     fm_standard_render_save(&nrdlr_render_ops, &model);
 }
@@ -3064,6 +3129,8 @@ int app_host_cmd(const char *cmd, const char *a, const char *b,
         voice.patch_last_result = nrdlr_patch_save_slot(slot);
         voice.patch_status = voice.patch_last_result == FM_PERSISTENCE_STORE_SAVED
             ? NRDLR_PATCH_STATUS_SAVED : NRDLR_PATCH_STATUS_EMPTY;
+        voice.patch_slot_present[slot] = voice.patch_last_result
+            == FM_PERSISTENCE_STORE_SAVED;
         return 1;
     }
     if (same_text(cmd, "patch_load")) {
@@ -3081,6 +3148,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b,
         voice.patch_last_result = fm_persistence_store_clear(
             &voice.persistence, slot);
         voice.patch_status = NRDLR_PATCH_STATUS_EMPTY;
+        voice.patch_slot_present[slot] = 0u;
         return 1;
     }
     if (same_text(cmd, "patch_reset")) {
@@ -3131,6 +3199,7 @@ int app_expect(const char *what, int *got)
     else if (same_text(what, "stereo_width")) *got = voice.stereo_width;
     else if (same_text(what, "save_page")) *got = voice.save_page;
     else if (same_text(what, "patch_slot")) *got = voice.patch_save_slot;
+    else if (same_text(what, "patch_mode")) *got = voice.patch_save_mode;
     else if (same_text(what, "main_output_page"))
         *got = voice.pages.active_id == NRDLR_PAGE_MAIN_OUTPUT;
     else if (same_text(what, "main_db"))

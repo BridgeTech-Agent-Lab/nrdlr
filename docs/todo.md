@@ -42,6 +42,8 @@ render timing is not a substitute for target-cycle measurements.
 - [x] Use Foundation's bounded, CRC-protected persistence helpers and the
   target storage API with deferred foreground writes; do not add an NRDLR-only
   raw storage format.
-- [x] Add the first user-facing SAVE family page. Holding SAVE opens the page;
-  K1 selects one of eight slots, short SAVE writes, short EDIT recalls, and
-  short REC clears. Preserve SAVE's short-press HOLD behavior outside the page.
+- [x] Add the first user-facing SAVE family page. Short SAVE opens the compact
+  page; K1 selects SAVE, LOAD, or CLEAR, and the first eight black keys select
+  slots from left to right. SAVE and LOAD return HOME; CLEAR stays on the page.
+  Empty slots blink and occupied slots glow solid. HOME remains exit, PLAY
+  remains transport, and FX/LFO/GLO remain family navigation buttons.

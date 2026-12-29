@@ -713,26 +713,37 @@ turn K1 9
 tap OCT+
 expect field 2
 expect parts 5
-press SAVE
-wait 1600
+tap SAVE
 expect save_page 1
 expect page_count 1
-release SAVE
-turn K1 2
+expect patch_mode 0
+key 5 down 100 0
+wait 30
+key 5 up
+expect save_page 0
 expect patch_slot 2
-tap SAVE
 expect patch_save_pending 1
 wait 600
 expect patch_save_pending 0
 expect patch_last_result 1
 patch_reset
-tap EDIT
+tap SAVE
+turn K1 1
+expect patch_mode 1
+key 5 down 100 0
+wait 30
+key 5 up
+expect save_page 0
 expect patch_last_result 1
 expect field 2
 expect parts 5
-tap REC
+tap SAVE
+turn K1 2
+expect patch_mode 2
+key 5 down 100 0
+wait 30
+key 5 up
+expect save_page 1
 expect patch_last_result 2
-tap EDIT
-expect patch_last_result 0
 tap HOME
 expect save_page 0

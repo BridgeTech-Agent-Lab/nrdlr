@@ -132,6 +132,7 @@ typedef struct {
     const char *footer;
     const char *page_number;
     const char *page_count;
+    uint8_t compact;
 } FmStandardFamilyRenderModel;
 
 typedef struct {
@@ -498,6 +499,10 @@ static inline void fm_standard_render_family(
                    FM_RENDER_HEADING);
     fm_render_text(ops, 8, 72, model->status ? model->status : "READY",
                    FM_RENDER_VALUE);
+    if (model->compact) {
+        fm_render_end(ops);
+        return;
+    }
     for (uint32_t control = 0u;
          control < FM_STANDARD_FAMILY_CONTROL_COUNT; ++control) {
         int32_t x = 8 + (int32_t)control * 60;

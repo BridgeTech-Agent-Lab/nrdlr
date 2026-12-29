@@ -69,9 +69,10 @@ Press REC to generate a new patch within the declared ranges. This changes
 the mathematical-field controls, active parts, stereo width, MAIN trim, FX
 parameters and bypass states, and all LFO settings. It does not change the
 transport state or MIDI channel. REC briefly confirms the action with its red
-LED. Hold SAVE to open patch memory: K1 selects one of eight slots, SAVE
-writes, EDIT recalls, and REC clears. A short SAVE press outside that page
-still toggles parameter hold.
+LED. Press SAVE to open patch memory. Turn K1 to SAVE, LOAD, or CLEAR, then
+press one of the eight leftmost black keys to choose a slot. SAVE and LOAD
+return to the main screen; CLEAR stays in patch memory. Empty slots blink and
+occupied slots glow solid.
 
 ## MIDI control
 
