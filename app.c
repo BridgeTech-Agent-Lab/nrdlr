@@ -2921,6 +2921,7 @@ static void draw_ui(void)
     signature = fm_display_signature_mix(signature, voice.lfo_page);
     signature = fm_display_signature_mix(signature, voice.save_page);
     signature = fm_display_signature_mix(signature, voice.patch_save_slot);
+    signature = fm_display_signature_mix(signature, voice.patch_save_mode);
     signature = fm_display_signature_mix(signature, voice.patch_save_pending);
     signature = fm_display_signature_mix(signature, voice.patch_status);
     signature = fm_display_signature_mix(
